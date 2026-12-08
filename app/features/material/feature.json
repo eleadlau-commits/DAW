@@ -1,0 +1,7 @@
+{
+  "name": "Material",
+  "description": "The core every room stands on: songs (rooms), the material in them (words, lyrics, voice memos, pictures), what grew from what, the song's sections, and the methods that shape a room.",
+  "version": "0.1.0",
+  "main": "Material.js",
+  "requires": []
+}

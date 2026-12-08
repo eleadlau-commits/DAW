@@ -1,0 +1,59 @@
+/* Briktion's look: a bright workbench by day, a dim studio at night. Brick red leads (the
+   app's name); each kind of material has its own colour so a messy web still reads at a glance.
+   Features use these names, never colours of their own. */
+
+:root {
+  --bg: #f7f6f3;
+  --surface: #ffffff;
+  --surface-2: #eeece7;
+  --text: #1b1a1f;
+  --text-2: #36343c;
+  --muted: #6a6772;
+  --line: #e2dfd8;
+  --accent: #c2412d;
+  --accent-ink: #ffffff;
+  --accent-soft: #f9e2dc;
+  --top: #1b1a1f;
+  --top-2: #2a2830;
+  --on-top: #ffffff;
+  --on-top-muted: #c9c6d0;
+  --tab-ink: #36343c;
+  --glow: #c2412d;
+  /* Kinds of material */
+  --k-words: #4b4955;
+  --k-lyrics: #c2412d;
+  --k-memo: #1f7a8c;
+  --k-picture: #b7862a;
+  --lineage: #1f7a8c;
+  --band: #f0eee9;
+  --font-display: "Space Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f0e11;
+    --surface: #1a191e;
+    --surface-2: #24222a;
+    --text: #f2f0f5;
+    --text-2: #d9d6e0;
+    --muted: #a19daa;
+    --line: #2e2c35;
+    --accent: #ff7a5c;
+    --accent-ink: #1f0b05;
+    --accent-soft: #3b1f19;
+    --top: #0f0e11;
+    --top-2: #1a191e;
+    --tab-ink: #d9d6e0;
+    --glow: #ff7a5c;
+    --k-words: #b9b5c4;
+    --k-lyrics: #ff7a5c;
+    --k-memo: #5cc6d8;
+    --k-picture: #e3b452;
+    --lineage: #5cc6d8;
+    --band: #18171c;
+  }
+}
+
+/* Songwriting is often done at a desk: let the frame use more of a wide screen than a phone app
+   would (Folio's frame stops at 560px). */
+.app, .tabbar { max-width: 1040px; }

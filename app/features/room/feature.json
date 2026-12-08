@@ -1,0 +1,9 @@
+{
+  "name": "Room",
+  "description": "A song's room: its material as a messy web that unfolds into the song's sections, with a slider to morph between the two; add memos, lyrics, words and pictures, grow one from another, drag them into place, and read the song through.",
+  "version": "0.1.0",
+  "main": "Room.js",
+  "styles": ["style.css"],
+  "requires": ["material"],
+  "uses": ["seed-to-song", "recorder"]
+}

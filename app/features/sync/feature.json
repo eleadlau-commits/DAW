@@ -1,0 +1,9 @@
+{
+  "name": "Shared songs",
+  "description": "Signs you in with Firebase and keeps shared songs the same on every device: share a room with your partner by email, and both of you see each other's memos, lyrics, words and pictures as they're added.",
+  "version": "0.1.0",
+  "main": "Sync.js",
+  "styles": ["style.css"],
+  "requires": ["material"],
+  "uses": ["room"]
+}

@@ -1,0 +1,65 @@
+// Room files: a song's whole room as one .briktion file, recordings and pictures included.
+// Adds "Save as file" to an open room's top bar and "Open a room file" to the menu.
+// Saved data: none.
+
+import { Feature, ui } from 'folio';
+import { pack, unpack, renew, toBase64, fromBase64, fileName } from './bundle.js';
+
+const { el } = ui;
+
+export default class RoomFile extends Feature {
+  start() {
+    this.m = this.use('material');
+    this.add('room.tools', { id: 'roomfile', label: 'Save as a file', icon: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>', order: 50, onClick: (id) => this.save(id) });
+    this.add('header.buttons', { id: 'roomfile-open', label: 'Open a room file', icon: 'book', order: 30, onClick: () => this.open() });
+  }
+
+  async save(roomId) {
+    const snap = this.m.snapshot(roomId);
+    if (!snap) return;
+    const files = {};
+    for (const item of snap.items) {
+      if (!item.media) continue;
+      const blob = await this.m.mediaBlob(item.media);
+      if (blob) files[item.media] = { mime: blob.type || item.mime || '', data: toBase64(new Uint8Array(await blob.arrayBuffer())) };
+    }
+    const blob = new Blob([pack(snap, files)], { type: 'application/json' });
+    const name = fileName(snap.room.title);
+    const file = new File([blob], name, { type: 'application/json' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: snap.room.title }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = el('a', { href: url, download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    this.toast(`Saved ${name}.`);
+  }
+
+  async open() {
+    const file = await ui.filePicker('').pick();
+    if (!file) return;
+    let bundle;
+    try { bundle = unpack(await file.text()); } catch (e) { this.toast(e.message); return; }
+    const exists = this.m.room(bundle.room.id);
+    if (!exists) return this.adopt(bundle);
+    const d = ui.dialog({ title: 'You already have this song', size: 'box', onClose: () => d.element.remove() });
+    d.setContent(
+      ui.hint(`"${exists.title}" is already here. Replace it with the file's version, or keep both?`),
+      el('div', { class: 'row', style: 'justify-content:flex-end;gap:8px;margin-top:12px' },
+        el('button', { type: 'button', class: 'btn', onclick: () => { d.close(); this.adopt(renew(bundle, this.m.newId)); } }, 'Keep both'),
+        el('button', { type: 'button', class: 'btn primary', onclick: () => { d.close(); this.adopt(bundle); } }, 'Replace')));
+    d.open();
+  }
+
+  async adopt(bundle) {
+    for (const [id, f] of Object.entries(bundle.files)) {
+      try { await this.m.putMedia(id, new Blob([fromBase64(f.data)], { type: f.mime || '' })); } catch { /* skip a broken file */ }
+    }
+    const room = this.m.adopt(bundle);
+    this.toast(`Opened "${room.title}".`);
+    this.use('room')?.open(room.id);
+  }
+}

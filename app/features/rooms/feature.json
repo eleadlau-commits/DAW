@@ -1,0 +1,9 @@
+{
+  "name": "Songs",
+  "description": "The Songs tab (opens first): every song's room as a card with a small map of its material and how far it has unfolded; start a new song with a method; search.",
+  "version": "0.1.0",
+  "main": "Rooms.js",
+  "styles": ["style.css"],
+  "requires": ["material"],
+  "uses": ["room", "seed-to-song"]
+}

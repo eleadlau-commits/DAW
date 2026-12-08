@@ -1,0 +1,16 @@
+{
+  "name": "Recorder",
+  "description": "Records voice memos with the microphone: one big button, a live level, play it back, keep it or try again.",
+  "version": "0.1.0",
+  "main": "Recorder.js",
+  "styles": ["style.css"],
+  "requires": [],
+  "native": {
+    "android": {
+      "permissions": ["RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS"]
+    },
+    "ios": {
+      "plist": { "NSMicrophoneUsageDescription": "Briktion records voice memos for your songs." }
+    }
+  }
+}

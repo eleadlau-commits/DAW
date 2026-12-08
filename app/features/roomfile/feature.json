@@ -1,0 +1,8 @@
+{
+  "name": "Room files",
+  "description": "Saves a song's whole room (recordings and pictures included) as one .briktion file, and opens such a file: a way to share a song or keep a copy without any account.",
+  "version": "0.1.0",
+  "main": "RoomFile.js",
+  "requires": ["material"],
+  "uses": ["room"]
+}

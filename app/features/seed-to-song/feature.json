@@ -1,0 +1,7 @@
+{
+  "name": "Seed to song",
+  "description": "The first, general songwriting method: gather anything (memos, words, lyrics, pictures), grow the sparks, shape them into sections, read the finished song. Also makes a sample room the first time the app opens.",
+  "version": "0.1.0",
+  "main": "SeedToSong.js",
+  "requires": ["material"]
+}

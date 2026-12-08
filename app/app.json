@@ -1,0 +1,16 @@
+{
+  "id": "briktion",
+  "name": "Briktion",
+  "description": "Song rooms: keep voice memos, lyrics, words and pictures for each song, and watch the mess unfold into a finished song.",
+  "version": "0.1.0",
+  "lang": "en",
+  "theme": {
+    "accent": "#c2412d",
+    "accentDark": "#ff7a5c",
+    "background": "#17161a",
+    "backgroundDark": "#0f0e11"
+  },
+  "native": {
+    "appId": "io.github.briktion.app"
+  }
+}
