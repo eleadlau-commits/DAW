@@ -71,11 +71,11 @@ export async function makeSample(material) {
   const pic = await material.addItem(id, { kind: 'picture', text: 'Last bus, streetlights going by', x: -160, y: 30, angle: -4, w: 240 }, new Blob([sampleSvg()], { type: 'image/svg+xml' }));
   const theme = await material.addItem(id, { kind: 'words', text: 'Theme: the city is asleep but I\'m not. Tired, warm, a bit hopeful.', x: -150, y: 250, angle: 3 });
 
-  const verseLyr = await material.addItem(id, { kind: 'lyrics', from: pic.id, text: 'Every window dark\nexcept the one I\'m in', anchor: { to: 'ruler', t: 6, dx: 10, dy: -175 } });
-  const chorusLyr = await material.addItem(id, { kind: 'lyrics', from: hum.id, text: 'Streetlights count me home\none by one by one', anchor: { to: hum.id, t: 0.4, dx: -20, dy: -160 } });
+  const verseLyr = await material.addItem(id, { kind: 'lyrics', from: pic.id, text: 'Every window dark\nexcept the one I\'m in', anchor: { to: 'ruler', t: 6, dx: 10, dy: -190 } });
+  const chorusLyr = await material.addItem(id, { kind: 'lyrics', from: hum.id, text: 'Streetlights count me home\none by one by one', anchor: { to: hum.id, t: 0.4, dx: -20, dy: -200 } });
   const v = material.addVersion(chorusLyr.id, 'Streetlights walk me home\nand leave me at the door');
   material.chooseVersion(chorusLyr.id, material.item(chorusLyr.id).versions[0].id);
-  await material.addItem(id, { kind: 'words', from: theme.id, text: 'Chorus should lift on "home": the higher take carries it', x: 960, y: 170, angle: 2 });
+  await material.addItem(id, { kind: 'words', from: theme.id, text: 'Chorus should lift on "home": the higher take carries it', x: 1130, y: 110, angle: 2 });
   const rhyme = await material.addItem(id, { kind: 'words', text: 'Rhymes for bus: fuss, us, trust (too cute?)', x: 1180, y: 520, angle: -6 });
   material.bin(rhyme.id);
   material.link(loose.id, verseRec.id);

@@ -118,7 +118,9 @@ export default class Room extends Feature {
       onChange: (cv) => { this.zoomEl.textContent = `${Math.round(cv.z * 100)}%`; this.rotate?.position(); },
       canPan: (e) => this.cur?.tool === 'hand' || this.spaceDown || e.button === 1,
     });
-    this.canvas.world.append(this.lines);
+    // Each item's force field: a soft, misty glow on the canvas behind it.
+    this.fieldLayer = el('div', { class: 'rp-fields', 'aria-hidden': 'true' });
+    this.canvas.world.append(this.fieldLayer, this.lines);
     this.layer = el('div', { class: 'rp-objects' });
     this.canvas.world.append(this.layer);
     this.stage.addEventListener('emptyclick', () => { if (this.cur.tool === 'select') this.select(null); });
@@ -255,6 +257,36 @@ export default class Room extends Feature {
     }
     if (c.pinDrag) paths.push(c.pinDrag);
     this.lines.replaceChildren(...paths);
+    this.drawFields(items, ruler);
+  }
+
+  // The misty fields: one per item, centred on it, as large as the item and a little more, as
+  // strong as its fate (in the song strongest, in the bin barely there), in its kind's colour.
+  drawFields(items, ruler) {
+    const c = this.cur;
+    const fates = this.m.fates(c.id);
+    const STRENGTH = { song: 1, feeding: 0.7, loose: 0.5, bin: 0.12 };
+    const keep = new Set();
+    c.fields ||= new Map();
+    for (const item of items) {
+      const part = c.parts.get(item.id);
+      if (!part) continue;
+      let origin; let angle; let w; let h;
+      if (item.kind === 'memo') { const f = G.stripFrame(ruler, item); origin = f.origin; angle = f.angle; w = f.width; h = f.height; }
+      else if (item.kind === 'picture') { origin = { x: item.x, y: item.y }; angle = item.angle || 0; w = part.el.offsetWidth; h = part.el.offsetHeight; }
+      else { origin = part.pos; angle = part.pos.angle; w = part.el.offsetWidth; h = part.el.offsetHeight; }
+      if (!origin || !w) continue;
+      const mid = G.onLine(origin, angle, w / 2, h / 2);
+      const r = Math.max(w, h) * 0.75 + 90;
+      let node = c.fields.get(item.id);
+      if (!node) { node = el('i', { class: `rp-field k-${item.kind}` }); c.fields.set(item.id, node); this.fieldLayer.append(node); }
+      node.style.transform = `translate(${mid.x - r}px, ${mid.y - r}px)`;
+      node.style.width = node.style.height = `${r * 2}px`;
+      node.style.setProperty('--fs', STRENGTH[fates.get(item.id)?.fate || 'loose']);
+      if (item.color) node.style.setProperty('--kc', item.color); else node.style.removeProperty('--kc');
+      keep.add(item.id);
+    }
+    for (const [id, node] of c.fields) if (!keep.has(id)) { node.remove(); c.fields.delete(id); }
   }
 
   drawPanel() {
@@ -292,6 +324,7 @@ export default class Room extends Feature {
       if (item.kind === 'memo') {
         const mine = s.mode === 'rec' && s.itemId === item.id;
         part.playing(mine && s.playing);
+        c.fields?.get(item.id)?.classList.toggle('lit', (mine && s.playing) || (songMode && s.playing && item.at != null && s.t >= item.at && s.t <= item.at + (item.seconds || 0)));
         part.playhead(mine ? s.t : songMode && item.at != null ? s.t - item.at : null, item.seconds);
       } else if (part.glow) {
         const h = hung.find((x) => x.i.id === item.id);
@@ -299,6 +332,7 @@ export default class Room extends Feature {
         if (h && songMode && h.t != null && s.playing) on = isNow(h.t, hung.filter((x) => x.t != null).map((x) => x.t), nowT);
         if (h && s.mode === 'rec' && s.itemId === h.to && s.playing) on = isNow(h.rt, hung.filter((x) => x.to === h.to).map((x) => x.rt), s.t);
         part.glow(on);
+        c.fields?.get(item.id)?.classList.toggle('lit', on);
       }
     }
   }
