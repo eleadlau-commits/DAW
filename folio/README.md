@@ -309,7 +309,9 @@ On GitHub, these run before every release. If anything fails, nothing is release
 
 Folio's version is in `folio/VERSION`. When the framework changes in a way features notice, the version goes up and the change is described here.
 
-**1.17.1:** the Android app gets its real icon on Android 8 and newer. The build now passes `app/icons/icon-foreground.png` and `icon-background.png` to the icon generator as the adaptive icon's two layers (before, only `icon-only.png` went, so phones kept Capacitor's placeholder), and warns when they're missing. Features written for 1.17 keep working.
+**1.18.0:** a workspace frame for desktop-first apps. `"frame": "workspace"` in app.json drops the top bar, the tab bar, view titles and page swipes: each view fills the whole window (html and body don't scroll; the view does) and draws its own chrome, opening the menu, Settings or the account page with `app.shell.openMenu()`, `openSettings()` and `openAccount()`. Switch views with `app.shell.selectView(id)`. Apps without it keep the phone frame. Features written for 1.17 keep working. `"appearance": "dark"` (or "light") in app.json sets the look a new device starts with; people can still change it in Settings.
+
+**1.17.1:** the Android app gets its real icon on Android 8 and newer. The build now passes `app/icons/icon-foreground.png` and `icon-background.png` to the icon generator as the adaptive icon's two layers (before, only `icon-only.png` went, so phones kept Capacitor's placeholder), and warns when they're missing. Features written for 1.17 keep working. `"appearance": "dark"` (or "light") in app.json sets the look a new device starts with; people can still change it in Settings.
 
 **1.17.0:** the whole-app test starts the app as it normally would. An app whose `app/tests/seed.js` can open on a chosen view lists them in app.json, `"tests": { "startViews": ["home", "week"] }`, and the test starts once on each (as `#view=…`), which is what it always did before for Day, Week, Home and Upcoming. Features written for 1.16 keep working.
 

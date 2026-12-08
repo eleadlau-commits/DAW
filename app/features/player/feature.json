@@ -1,0 +1,7 @@
+{
+  "name": "Player",
+  "description": "Plays a song's timeline (every recording on its ruler, together, in time), a single recording or take, or the finished track; one shared playhead; waveforms drawn from the real audio.",
+  "version": "1.0.0",
+  "main": "Player.js",
+  "requires": ["material"]
+}

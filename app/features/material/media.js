@@ -76,6 +76,10 @@ export class Media {
     return url;
   }
 
+  async keys() {
+    try { return await this.run('readonly', (s) => s.getAllKeys()); } catch { return null; }
+  }
+
   async remove(id) {
     if (!id) return;
     this.memory.delete(id);

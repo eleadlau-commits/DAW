@@ -1,16 +1,18 @@
 {
   "id": "briktion",
-  "name": "Briktion",
-  "description": "Song rooms: keep voice memos, lyrics, words and pictures for each song, and watch the mess unfold into a finished song.",
-  "version": "0.1.0",
+  "name": "Ripple",
+  "description": "Ripple: flowstate. A songwriting workspace: every song a room for recordings, takes, lyrics and pictures around its own timeline.",
+  "version": "0.2.0",
   "lang": "en",
   "theme": {
-    "accent": "#c2412d",
-    "accentDark": "#ff7a5c",
-    "background": "#17161a",
-    "backgroundDark": "#0f0e11"
+    "accent": "#46d1e0",
+    "accentDark": "#46d1e0",
+    "background": "#0b0c10",
+    "backgroundDark": "#0b0c10"
   },
   "native": {
     "appId": "io.github.briktion.app"
-  }
+  },
+  "frame": "workspace",
+  "appearance": "dark"
 }

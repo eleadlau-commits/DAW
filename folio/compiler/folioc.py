@@ -631,7 +631,7 @@ class Project:
         } for f in included]
         config = {'id': app['id'], 'name': app['name'], 'description': app.get('description', ''), 'version': app['version'],
                   'build': str(build_number) if build_number else '', 'framework': self.framework_version,
-                  'test': test}
+                  'frame': app.get('frame', 'tabs'), 'appearance': app.get('appearance', 'auto'), 'test': test}
         seed = test and (self.app_dir / 'tests' / 'seed.js').is_file()
         if test and (self.app_dir / 'tests').is_dir():
             shutil.copytree(self.app_dir / 'tests', web / 'app-tests')

@@ -13,7 +13,7 @@ export class Settings {
   constructor(app) {
     this.app = app;
     this.prefs = app.storage.area('folio');
-    startAppearance(this.prefs.get('appearance', 'auto'));
+    startAppearance(this.prefs.get('appearance', app.config?.appearance || 'auto'));
     this.restartNeeded = false;
     this.featuresOpen = false; // the Features list stays as it was while the window is redrawn
   }
@@ -48,7 +48,7 @@ export class Settings {
 
   // Light or dark: follow the phone, or always one of them. Saved as 'appearance' on this phone.
   appearanceSection() {
-    const current = this.prefs.get('appearance', 'auto');
+    const current = this.prefs.get('appearance', this.app.config?.appearance || 'auto');
     const choose = (mode) => {
       this.prefs.set('appearance', mode);
       applyAppearance(mode);

@@ -1,59 +1,82 @@
-/* Briktion's look: a bright workbench by day, a dim studio at night. Brick red leads (the
-   app's name); each kind of material has its own colour so a messy web still reads at a glance.
-   Features use these names, never colours of their own. */
+/* Ripple: flowstate. A studio at night by default: deep ink, panes of frosted glass, one cyan
+   ripple of accent and a red for recording. Light mode is the same glass by day. Each kind of
+   material keeps its colour so a busy room still reads at a glance. Features use these names. */
+
+@font-face { font-family: "Instrument Sans"; src: url("fonts/instrument-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Instrument Serif"; src: url("fonts/instrument-serif-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Instrument Serif"; src: url("fonts/instrument-serif-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
 
 :root {
-  --bg: #f7f6f3;
-  --surface: #ffffff;
-  --surface-2: #eeece7;
-  --text: #1b1a1f;
-  --text-2: #36343c;
-  --muted: #6a6772;
-  --line: #e2dfd8;
-  --accent: #c2412d;
-  --accent-ink: #ffffff;
-  --accent-soft: #f9e2dc;
-  --top: #1b1a1f;
-  --top-2: #2a2830;
-  --on-top: #ffffff;
-  --on-top-muted: #c9c6d0;
-  --tab-ink: #36343c;
-  --glow: #c2412d;
-  /* Kinds of material */
-  --k-words: #4b4955;
-  --k-lyrics: #c2412d;
-  --k-memo: #1f7a8c;
-  --k-picture: #b7862a;
-  --lineage: #1f7a8c;
-  --band: #f0eee9;
-  --font-display: "Space Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+  --bg: #0b0c10;
+  --bg-2: #11131a;
+  --surface: #151821;
+  --surface-2: #1c2030;
+  --text: #eef0f6;
+  --text-2: #c9cdd8;
+  --muted: #8d93a3;
+  --line: rgba(255, 255, 255, .09);
+  --accent: #46d1e0;
+  --accent-ink: #04161a;
+  --accent-soft: rgba(70, 209, 224, .14);
+  --danger: #ff5a5f;
+  --rec: #ff4d55;
+  --glass: rgba(255, 255, 255, .055);
+  --glass-2: rgba(255, 255, 255, .09);
+  --glass-edge: rgba(255, 255, 255, .16);
+  --glass-hi: rgba(255, 255, 255, .28);
+  --shadow-lg: 0 24px 60px -24px rgba(0, 0, 0, .7);
+  --k-words: #c4c9dc;
+  --k-lyrics: #ff8a76;
+  --k-memo: #46d1e0;
+  --k-picture: #f2b84b;
+  --lineage: #9b8cff;
+  --marker: #ffb547;
+  --top: #0b0c10;
+  --top-2: #11131a;
+  --on-top: #fff;
+  --on-top-muted: #c9cdd8;
+  --tab-ink: #c9cdd8;
+  --glow: #46d1e0;
+  --font: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --shape: 14px;
+  --shape-btn: 10px;
+  --shape-sm: 6px;
 }
 
-@media (prefers-color-scheme: dark) {
+@media (prefers-color-scheme: light) {
   :root {
-    --bg: #0f0e11;
-    --surface: #1a191e;
-    --surface-2: #24222a;
-    --text: #f2f0f5;
-    --text-2: #d9d6e0;
-    --muted: #a19daa;
-    --line: #2e2c35;
-    --accent: #ff7a5c;
-    --accent-ink: #1f0b05;
-    --accent-soft: #3b1f19;
-    --top: #0f0e11;
-    --top-2: #1a191e;
-    --tab-ink: #d9d6e0;
-    --glow: #ff7a5c;
-    --k-words: #b9b5c4;
-    --k-lyrics: #ff7a5c;
-    --k-memo: #5cc6d8;
-    --k-picture: #e3b452;
-    --lineage: #5cc6d8;
-    --band: #18171c;
+    color-scheme: light;
+    --bg: #f1f0ec;
+    --bg-2: #e8e6e0;
+    --surface: #ffffff;
+    --surface-2: #f4f3ef;
+    --text: #121318;
+    --text-2: #33353f;
+    --muted: #6b6e7a;
+    --line: rgba(18, 19, 24, .1);
+    --accent: #0a9fb0;
+    --accent-ink: #ffffff;
+    --accent-soft: rgba(10, 159, 176, .12);
+    --danger: #d9363e;
+    --rec: #e5383b;
+    --glass: rgba(255, 255, 255, .62);
+    --glass-2: rgba(255, 255, 255, .8);
+    --glass-edge: rgba(18, 19, 24, .1);
+    --glass-hi: rgba(255, 255, 255, .95);
+    --shadow-lg: 0 24px 50px -26px rgba(30, 30, 40, .35);
+    --k-words: #4d5163;
+    --k-lyrics: #d4513b;
+    --k-memo: #0a9fb0;
+    --k-picture: #b7801a;
+    --lineage: #6a58e0;
+    --marker: #c77a00;
+    --top: #121318;
+    --top-2: #1c1d24;
+    --tab-ink: #33353f;
+    --glow: #0a9fb0;
   }
 }
 
-/* Songwriting is often done at a desk: let the frame use more of a wide screen than a phone app
-   would (Folio's frame stops at 560px). */
-.app, .tabbar { max-width: 1040px; }
+body { background: var(--bg); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; }

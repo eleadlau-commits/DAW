@@ -5,7 +5,7 @@ shared between people.
 
 - **Share this song** (people icon on an open room): add your partner's email. They sign in with
   that email and the song appears for them; changes go both ways within a second or two.
-- **Storage:** `rooms/{roomId}` (the room, `members`, `owner`) with `items`, `links` and `media` under
+- **Storage:** `rooms/{roomId}` (the room, `members`, `owner`) with `items`, `links`, `comments` and `media` (every take, picture and finished track) under
   it. Files are cut into parts of 900 KB (`media/{id}/parts/{n}`), so the free Spark plan works (Cloud
   Storage now needs the Blaze plan).
 - **Merging** (`plan.js`): newest `updated` wins per item; something gone on the server that this

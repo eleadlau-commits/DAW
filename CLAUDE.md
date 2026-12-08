@@ -1,33 +1,37 @@
-# Briktion (built with Folio)
+# Ripple: flowstate (built with Folio; app id `briktion`)
 
-Song rooms for planning music: each song's room holds voice memos, lyrics, words and pictures, laid
-out by a songwriting method, and morphs from a messy web into the song's structure.
+A songwriting workspace. Home shows every song as a glass pane on a turning cylinder; each song's
+room is a canvas with its time scale (any angle, with sections), recordings with stacked takes,
+lyrics with alternative versions hung on moments of the song or of a recording, notes, pictures,
+and comments in layers. Desktop-first (`"frame": "workspace"`, Folio 1.18), still works on phones.
 
 **Read `folio/README.md` before changing anything** (slots, services, events, storage, the rules).
 
 ## Principles (from the core design)
 
 Material outlives method (changing a method never loses an item) · history is first-class (lineage
-links survive edits and deletes) · the method is data · guide, don't gate · layout is only a view of
-the same items · every item has a fate (song, feeding, undecided, bin) and the morph shows it.
+links survive edits and deletes; takes and versions are kept side by side) · the method is data ·
+guide, don't gate · every item has a fate (song, feeding, undecided, bin) · anchoring must never
+lose a box: deleting what it hangs on re-hangs it or frees it in place · every change can be undone.
 
 ## Features
 
 | Feature | What it does | Requires (uses) | Offers |
 |---|---|---|---|
-| `material` | The world: rooms, items, lineage, sections, fates; files in IndexedDB | | service `material`; slot `methods`; event `material:changed` |
-| `seed-to-song` | The first, general method (as data) and the sample room | material | adds to `methods` |
+| `material` | The world (format 2): rooms (time scale, markers, tags, layers, finished track), items (takes, versions, anchors), lineage, comments, fates, undo per room; files in IndexedDB | | service `material`; slot `methods`; event `material:changed` |
+| `player` | Web Audio: the song's timeline, one recording or file, waveforms | material | service `player` |
+| `seed-to-song` | The first, general method (as data) and the sample song | material | adds to `methods` |
 | `recorder` | Voice memos from the microphone | | service `recorder` |
-| `room` | A room full screen: web ⟷ song morph, drag, add, edit, grow, bin, sections, Read | material (seed-to-song, recorder) | service `room`; slot `room.tools` |
-| `roomfile` | Save a room as a `.briktion` file and open one | material (room) | adds to `room.tools`, `header.buttons` |
-| `rooms` | The Songs tab | material (room) | adds to `views` |
-| `sync` | Firebase sign-in and Firestore sync of shared songs | material (room) | adds to `account`, `room.tools`, `settings` |
+| `room` | A song's workspace: canvas, time scale, strips, boxes, pins, rotate tool, panel, comments | material (player, recorder, seed-to-song) | service `room`; slot `room.tools` |
+| `home` | The glass cylinder of songs, Unsorted first, quick capture | material (room, player, recorder) | adds to `views` |
+| `roomfile` | Save a room as a `.briktion` file (format 2) and open one (1 or 2) | material (room) | adds to `room.tools`, `header.buttons` |
+| `sync` | Firebase sign-in and Firestore sync of shared songs (items, links, comments, every file) | material (room) | adds to `account`, `room.tools`, `settings` |
 
 ## How to work on it
 
 1. New work is a new feature folder (`python build.py new-feature <id> --requires material`).
 2. Talk to other features only through services, slots and events.
-3. Rules go in small files with tests (`model.js`, `layout.js`, `plan.js`, `bundle.js`, `pick.js`).
+3. Rules go in small files with tests (`model.js`, `geometry.js`, `schedule.js`, `cylinder.js`, `plan.js`, `bundle.js`, `pick.js`).
 4. **Keep people's songs safe.** Never rename a saved key or a Firestore field; bring old data across
    with `this.storage.once(...)`. The app's `id` (`briktion`) and `native.appId` never change.
 5. Run `python build.py test` and fix everything before handing over.
