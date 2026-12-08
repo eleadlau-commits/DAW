@@ -21,11 +21,19 @@ const ICON = {
   left: '<path d="M15 18l-6-6 6-6"/>',
   right: '<path d="M9 18l6-6-6-6"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  cyl: '<ellipse cx="12" cy="6" rx="8" ry="2.5"/><path d="M4 6v12c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5V6"/><path d="M9 8.3v12M15 8.3v12"/>',
+  panes: '<path d="M4 4l5 2v14l-5-2zM10 3l5 2v15l-5-2zM16 4l4 1.5v14L16 18z"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
   mic: '<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   note: '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4"/>',
   inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>',
   account: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
+};
+// Skins: the same Home and rooms, dressed differently. Saved as 'skin'; the room reads
+// html[data-skin] for its own look.
+const SKINS = {
+  cylinder: { name: 'Glass cylinder', about: 'Panes standing round a turning cylinder, soft light behind them.' },
+  panes: { name: 'Close panes', about: 'Simple and close up: thin glass panes overlapping edge to edge, the one in front opened out.' },
 };
 const icon = (name) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = ICON[name] || ''; return s; };
 
@@ -35,6 +43,9 @@ export default class Home extends Feature {
     this.player = this.use('player');
     this.query = '';
     this.pos = 0;
+    this.skin = SKINS[this.storage.get('skin', 'cylinder')] ? this.storage.get('skin', 'cylinder') : 'cylinder';
+    document.documentElement.dataset.skin = this.skin;
+    this.add('settings', { id: 'skin', title: 'Look', order: 5, render: () => this.skinSettings() });
     this.add('views', {
       id: 'home', label: 'Songs', icon: 'home', order: 10, start: true, hideTitle: true,
       mount: (container) => this.mount(container),
@@ -59,6 +70,8 @@ export default class Home extends Feature {
       el('header', { class: 'hm-top' },
         el('div', { class: 'hm-brand' }, logo(40), el('div', {}, el('b', {}, 'Ripple'), el('span', {}, 'flowstate'))),
         el('label', { class: 'hm-find' }, icon('search'), this.search),
+        this.skinPick = el('div', { class: 'hm-skins', role: 'group', 'aria-label': 'Look' },
+          ...Object.entries(SKINS).map(([k, v]) => el('button', { type: 'button', class: 'hm-skin', 'data-skin': k, title: v.name, 'aria-label': v.name, onclick: () => this.setSkin(k) }, icon(k === 'cylinder' ? 'cyl' : 'panes')))),
         el('div', { class: 'hm-acts' },
           el('button', { type: 'button', class: 'hm-new', onclick: () => this.create() }, icon('plus'), el('span', {}, 'New song')),
           el('button', { type: 'button', class: 'hm-ib', title: 'Account', 'aria-label': 'Account', onclick: () => this.app.shell.openAccount?.() }, icon('account')),
@@ -66,6 +79,7 @@ export default class Home extends Feature {
       el('div', { class: 'hm-stage' }, nav(-1, 'Previous song'), this.scene, nav(1, 'Next song')),
       this.info, this.dots);
     container.append(this.root);
+    this.markSkin();
     this.wire();
     new ResizeObserver(() => this.turn()).observe(this.scene);
   }
@@ -136,10 +150,12 @@ export default class Home extends Feature {
     const play = el('button', { type: 'button', class: 'hm-head', 'aria-label': f ? `Play the draft of ${room.title}` : 'No draft yet', title: f ? `Play the draft: ${f.name}` : 'No draft yet: add a finished track in the song', disabled: !f,
       onclick: (e) => { e.stopPropagation(); this.playDraft(room); } }, icon('play'));
     play.addEventListener('pointerdown', (e) => e.stopPropagation());
+    // The pin on the pane's side: its height is the song's length (log scale); its head plays the
+    // latest draft. A song that is still only a plan has a bare line, no head.
     const share = logShare(len);
-    const bar = unsorted ? null : el('div', { class: 'hm-len', title: len ? `${mmss(len)} long` : 'No length yet' },
-      el('div', { class: 'hm-rail' }, el('div', { class: 'hm-fill', style: `width:${Math.max(4, share * 100)}%` }, play)),
-      el('small', {}, len ? mmss(len) : '—'));
+    const pin = unsorted ? null : el('div', { class: `hm-pin${f ? ' has-head' : ''}`, title: len ? `${mmss(len)} long` : 'No length yet' },
+      el('div', { class: 'hm-stem', style: `height:${Math.round(12 + share * 76)}%` }, f ? play : null),
+      el('small', {}, len ? mmss(len) : ''));
     const node = el('div', { class: `hm-pane t-${p.type}${f ? ' has-draft' : ''}`, 'data-i': i, 'data-room': room.id },
       el('div', { class: 'hm-glass' },
         img,
@@ -148,8 +164,9 @@ export default class Home extends Feature {
           el('div', { class: 'hm-tags' }, unsorted ? el('span', { class: 'hm-badge' }, icon('inbox')) : tags),
           glimpse,
           unsorted ? null : el('div', { class: 'hm-counts' }, ...Object.entries(counts).filter(([, n]) => n).map(([k, n]) => el('span', { class: `k-${k}` }, el('i'), String(n)))),
-          bar)));
-    node.play = play;
+          ),
+        pin));
+    node.play = f ? play : null;
     return node;
   }
 
@@ -158,6 +175,7 @@ export default class Home extends Feature {
   // Lays the panes round the cylinder for the turn position `pos`.
   turn(instant = false) {
     if (!this.cyl || !this.panes) return;
+    if (this.skin === 'panes') return this.turnPanes(instant);
     const n = this.panes.length;
     const { step, radius } = arc(n, { width: W, gap: GAP });
     this.cyl.classList.toggle('instant', instant || !!this.dragging);
@@ -173,6 +191,55 @@ export default class Home extends Feature {
     });
     [...this.dots.children].forEach((d, i) => d.classList.toggle('on', i === f));
     this.drawInfo(this.panes[f]);
+  }
+
+  // Close panes: the front pane opened out flat; the rest stand nearly edge on, overlapping,
+  // a few pixels apart, like a stack of glass seen from very close.
+  turnPanes(instant) {
+    const n = this.panes.length;
+    const W = this.scene.clientWidth || 1000;
+    const open = Math.min(360, W * 0.34); // how far the neighbours stand off the front pane
+    const gap = Math.max(26, Math.min(48, W / 34)); // between panes further out
+    this.cyl.classList.toggle('instant', instant || !!this.dragging);
+    this.cyl.style.transform = 'none';
+    const f = front(this.pos, n);
+    this.parts?.forEach((node, i) => {
+      const d = i - this.pos;
+      const a = Math.max(-1, Math.min(1, d));
+      const x = a * open + (d - a) * gap;
+      const turnY = -a * 64;
+      const z = -Math.abs(a) * 160 - (Math.abs(d) - Math.abs(a)) * 6;
+      node.style.transform = `translateX(${x}px) translateZ(${z}px) rotateY(${turnY}deg)`;
+      node.style.zIndex = String(1000 - Math.round(Math.abs(d) * 10));
+      node.style.setProperty('--clear', clarity(d * 0.55).toFixed(3));
+      node.classList.toggle('front', i === f);
+      node.style.pointerEvents = Math.abs(x) > W / 2 + 40 ? 'none' : '';
+      node.setAttribute('aria-hidden', String(i !== f));
+    });
+    [...this.dots.children].forEach((d, i) => d.classList.toggle('on', i === f));
+    this.drawInfo(this.panes[f]);
+  }
+
+  // How far a drag moves the turn by one pane.
+  unit() { return this.skin === 'panes' ? 70 : W * 0.9; }
+
+  setSkin(k) {
+    if (!SKINS[k] || k === this.skin) return;
+    this.skin = k;
+    this.storage.set('skin', k);
+    document.documentElement.dataset.skin = k;
+    this.markSkin();
+    this.draw();
+  }
+
+  markSkin() {
+    for (const b of this.skinPick?.children || []) b.classList.toggle('on', b.dataset.skin === this.skin);
+  }
+
+  skinSettings() {
+    return el('div', { class: 'hm-skinset' }, Object.entries(SKINS).map(([k, v]) => el('label', { class: 'hm-skinrow' },
+      el('input', { type: 'radio', name: 'ripple-skin', value: k, checked: k === this.skin, onchange: () => this.setSkin(k) }),
+      el('span', {}, el('b', {}, v.name), el('small', {}, v.about)))));
   }
 
   go(i, remember = true) {
@@ -209,13 +276,13 @@ export default class Home extends Feature {
         const now = performance.now();
         v = (ev.clientX - last.x) / Math.max(1, now - last.t);
         last = { x: ev.clientX, t: now };
-        this.pos = within(start.pos - dx / (W * 0.9), this.panes.length, 0.6);
+        this.pos = within(start.pos - dx / this.unit(), this.panes.length, 0.6);
         this.turn(true);
       };
       const up = (ev) => {
         sc.removeEventListener('pointermove', mv); sc.removeEventListener('pointerup', up); sc.removeEventListener('pointercancel', up);
         this.dragging = false;
-        if (moved) { this.go(this.pos - v * 3.2); return; }
+        if (moved) { this.go(this.pos - v * (this.skin === 'panes' ? 4.5 : 3.2)); return; }
         if (!pane || ev.type !== 'pointerup') return;
         const i = Number(pane.dataset.i);
         if (i === front(this.pos, this.panes.length)) this.openPane(i); else this.go(i);
@@ -225,7 +292,7 @@ export default class Home extends Feature {
     sc.addEventListener('wheel', (e) => {
       e.preventDefault();
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      this.pos = within(this.pos + d / 260, this.panes.length, 0.4);
+      this.pos = within(this.pos + d / (this.skin === 'panes' ? 90 : 260), this.panes.length, 0.4);
       this.dragging = true; this.turn(true); this.dragging = false;
       clearTimeout(this.wheelT);
       this.wheelT = setTimeout(() => this.go(this.pos), 140);
