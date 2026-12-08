@@ -1,0 +1,9 @@
+{
+  "name": "Home",
+  "description": "The first screen: every song as a pane of glass on a slowly turning cylinder, with its title written down the edge, a glimpse of what's inside, its length and a play head for the latest draft. The Unsorted pane for loose ideas comes first.",
+  "version": "0.2.0",
+  "main": "Home.js",
+  "styles": ["style.css"],
+  "requires": ["material"],
+  "uses": ["room", "player", "recorder", "seed-to-song"]
+}

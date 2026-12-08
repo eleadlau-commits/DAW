@@ -1,13 +1,14 @@
 // The rules of syncing, with no Firebase in them, so they can be tested.
 //
 // A room in Firestore is rooms/{roomId} (the room, plus members and owner), with items/{id},
-// links/{id} and media/{id} (+ media/{id}/parts/{n}) under it. Each device keeps the last state it
+// links/{id}, comments/{id} and media/{id} (+ media/{id}/parts/{n}) under it. Each device keeps the last state it
 // saw on the server, and:
 //   merge: the server's state into this device's, newest `updated` winning for each item;
 //          something this device knows was on the server but is gone there was deleted by the
 //          other person, and goes here too; something never on the server is new here, and stays.
 //   diff : what this device must write so the server matches it.
 
+export const KINDS = ['items', 'links', 'comments'];
 export const CHUNK = 900_000; // bytes per Firestore document holding part of a file (limit 1 MiB)
 
 const clean = (x) => JSON.parse(JSON.stringify(x ?? null));
@@ -32,8 +33,8 @@ export function roomDoc(room) {
   return rest;
 }
 
-// local: { room, items, links } or null. remote: { room, items: Map, links: Map }.
-// known: Set of item and link ids this device has seen on the server.
+// local: { room, items, links, comments } or null. remote: { room, items: Map, links: Map, comments: Map }.
+// known: Set of item, link and comment ids this device has seen on the server.
 export function merge(local, remote, known) {
   const room = !local ? { ...clean(remote.room) }
     : (remote.room.updated || 0) > (local.room.updated || 0) ? { ...clean(local.room), ...clean(remote.room), id: local.room.id } : clean(local.room);
@@ -49,11 +50,9 @@ export function merge(local, remote, known) {
     return out;
   };
   const byId = (list) => new Map((list || []).map((x) => [x.id, x]));
-  return {
-    room,
-    items: pick(byId(local?.items), remote.items),
-    links: pick(byId(local?.links), remote.links),
-  };
+  const out = { room };
+  for (const kind of KINDS) out[kind] = pick(byId(local?.[kind]), remote[kind] || new Map());
+  return out;
 }
 
 // What to write so the server holds `state`, given what it held: { writes: [[path, data]], deletes: [path] }.
@@ -63,10 +62,11 @@ export function diff(server, state, extra = {}) {
   const deletes = [];
   const room = { ...roomDoc(state.room), ...extra };
   if (!server.room || !same(stripServer(server.room), room)) writes.push(['', room]);
-  for (const kind of ['items', 'links']) {
-    const now = new Map(state[kind].map((x) => [x.id, clean(x)]));
-    for (const [id, data] of now) if (!same(server[kind].get(id), data)) writes.push([`${kind}/${id}`, data]);
-    for (const id of server[kind].keys()) if (!now.has(id)) deletes.push(`${kind}/${id}`);
+  for (const kind of KINDS) {
+    const was = server[kind] || new Map();
+    const now = new Map((state[kind] || []).map((x) => [x.id, clean(x)]));
+    for (const [id, data] of now) if (!same(was.get(id), data)) writes.push([`${kind}/${id}`, data]);
+    for (const id of was.keys()) if (!now.has(id)) deletes.push(`${kind}/${id}`);
   }
   return { writes, deletes };
 }
@@ -74,6 +74,17 @@ export function diff(server, state, extra = {}) {
 function stripServer(room) {
   const { id, ...rest } = room;
   return rest;
+}
+
+// Every file a room's state uses: each take of each recording, pictures, the finished track.
+export function mediaIds(state) {
+  const ids = new Set();
+  for (const it of state?.items || []) {
+    if (it.media) ids.add(it.media);
+    for (const t of it.takes || []) if (t.media) ids.add(t.media);
+  }
+  if (state?.room?.finished?.media) ids.add(state.room.finished.media);
+  return [...ids];
 }
 
 export function chunks(bytes, size = CHUNK) {

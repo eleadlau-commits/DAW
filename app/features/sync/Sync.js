@@ -12,7 +12,7 @@
 
 import { Feature, ui } from 'folio';
 import { FIREBASE_CONFIG } from './config.js';
-import { readConfig, merge, diff, chunks, lower, isEmail, same } from './plan.js';
+import { KINDS, mediaIds, readConfig, merge, diff, chunks, lower, isEmail, same } from './plan.js';
 import { RULES } from './rules.js';
 
 const { el } = ui;
@@ -86,9 +86,9 @@ export default class Sync extends Feature {
         seen.add(doc.id);
         let r = this.rooms.get(doc.id);
         if (!r) {
-          r = { doc: null, items: new Map(), links: new Map(), media: new Map(), loaded: new Set(), unsub: [] };
+          r = { doc: null, items: new Map(), links: new Map(), comments: new Map(), media: new Map(), loaded: new Set(), unsub: [] };
           this.rooms.set(doc.id, r);
-          for (const kind of ['items', 'links', 'media']) {
+          for (const kind of [...KINDS, 'media']) {
             r.unsub.push(doc.ref.collection(kind).onSnapshot((s) => {
               r[kind] = new Map(s.docs.map((d) => [d.id, { ...d.data(), id: d.id }]));
               r.loaded.add(kind);
@@ -107,7 +107,7 @@ export default class Sync extends Feature {
   // The server's state into this device's, then this device's back to the server.
   async reconcile(roomId) {
     const r = this.rooms.get(roomId);
-    if (!r?.doc || r.loaded.size < 3) return;
+    if (!r?.doc || r.loaded.size < KINDS.length + 1) return;
     // One at a time per room; a change that arrives meanwhile runs once more afterwards.
     if (r.busy) { r.again = true; return; }
     r.busy = true;
@@ -119,18 +119,18 @@ export default class Sync extends Feature {
     const known = new Set(this.known[roomId] || []);
     const local = this.m.snapshot(roomId);
     const { members, owner, ...roomFields } = r.doc;
-    const merged = merge(local, { room: roomFields, items: r.items, links: r.links }, known);
+    const merged = merge(local, { room: roomFields, items: r.items, links: r.links, comments: r.comments }, known);
     merged.room.id = roomId;
     if (!local || !same(local, merged)) {
       this.applying = true;
       try { this.m.adopt(merged); } finally { this.applying = false; }
     }
-    await this.pullMedia(roomId, merged.items, r);
+    await this.pullMedia(roomId, merged, r);
     await this.push(roomId);
   }
 
   remember(roomId, r) {
-    this.known[roomId] = [...r.items.keys(), ...r.links.keys()];
+    this.known[roomId] = KINDS.flatMap((k) => [...r[k].keys()]);
     this.storage.set('known', this.known);
   }
 
@@ -147,9 +147,9 @@ export default class Sync extends Feature {
     const ref = this.fb.db.collection('rooms').doc(roomId);
     if (!local) return this.leave(roomId, r);
     const { members, owner } = r.doc;
-    const server = { room: r.doc, items: r.items, links: r.links };
+    const server = { room: r.doc, items: r.items, links: r.links, comments: r.comments };
     const { writes, deletes } = diff(server, local, { members, owner });
-    await this.pushMedia(roomId, local.items, r);
+    await this.pushMedia(roomId, local, r);
     if (!writes.length && !deletes.length) { this.remember(roomId, r); return; }
     const ops = [...writes.map(([path, data]) => ({ path, data })), ...deletes.map((path) => ({ path }))];
     const at = (path) => (path ? ref.collection(path.split('/')[0]).doc(path.split('/')[1]) : ref);
@@ -159,8 +159,7 @@ export default class Sync extends Feature {
       await batch.commit();
     }
     // What was just written is now on the server as far as this device is concerned.
-    for (const it of local.items) r.items.set(it.id, it);
-    for (const l of local.links) r.links.set(l.id, l);
+    for (const kind of KINDS) for (const x of local[kind] || []) r[kind].set(x.id, x);
     for (const p of deletes) r[p.split('/')[0]].delete(p.split('/')[1]);
     this.remember(roomId, r);
   }
@@ -176,7 +175,7 @@ export default class Sync extends Feature {
       await ref.update({ members: this.fb.firebase.firestore.FieldValue.arrayRemove(this.me) });
       return;
     }
-    for (const kind of ['items', 'links']) for (const id of r[kind].keys()) await ref.collection(kind).doc(id).delete();
+    for (const kind of KINDS) for (const id of r[kind].keys()) await ref.collection(kind).doc(id).delete();
     for (const id of r.media.keys()) {
       const parts = await ref.collection('media').doc(id).collection('parts').get();
       for (const p of parts.docs) await p.ref.delete();
@@ -185,33 +184,33 @@ export default class Sync extends Feature {
     await ref.delete();
   }
 
-  async pushMedia(roomId, items, r) {
+  async pushMedia(roomId, state, r) {
     const ref = this.fb.db.collection('rooms').doc(roomId);
-    for (const it of items) {
-      if (!it.media || r.media.has(it.media)) continue;
-      const blob = await this.m.mediaBlob(it.media);
+    for (const id of mediaIds(state)) {
+      if (r.media.has(id)) continue;
+      const blob = await this.m.mediaBlob(id);
       if (!blob) continue;
       const parts = chunks(new Uint8Array(await blob.arrayBuffer()));
-      const mref = ref.collection('media').doc(it.media);
+      const mref = ref.collection('media').doc(id);
       for (let i = 0; i < parts.length; i++) {
         await mref.collection('parts').doc(String(i)).set({ data: this.fb.firebase.firestore.Blob.fromUint8Array(parts[i]) });
       }
-      const meta = { mime: blob.type || it.mime || '', size: blob.size, parts: parts.length };
+      const meta = { mime: blob.type || '', size: blob.size, parts: parts.length };
       await mref.set(meta);
-      r.media.set(it.media, { ...meta, id: it.media });
+      r.media.set(id, { ...meta, id });
     }
   }
 
-  async pullMedia(roomId, items, r) {
+  async pullMedia(roomId, state, r) {
     const ref = this.fb.db.collection('rooms').doc(roomId);
     let got = 0;
-    for (const it of items) {
-      if (!it.media || !r.media.has(it.media) || await this.m.mediaBlob(it.media)) continue;
-      const meta = r.media.get(it.media);
-      const parts = await ref.collection('media').doc(it.media).collection('parts').get();
+    for (const id of mediaIds(state)) {
+      if (!r.media.has(id) || await this.m.mediaBlob(id)) continue;
+      const meta = r.media.get(id);
+      const parts = await ref.collection('media').doc(id).collection('parts').get();
       const sorted = parts.docs.sort((a, b) => Number(a.id) - Number(b.id)).map((d) => d.data().data.toUint8Array());
       if (sorted.length < (meta.parts || 1)) continue; // still uploading
-      await this.m.putMedia(it.media, new Blob(sorted, { type: meta.mime || '' }));
+      await this.m.putMedia(id, new Blob(sorted, { type: meta.mime || '' }));
       got++;
     }
     if (got) this.m.save(roomId);
@@ -227,7 +226,7 @@ export default class Sync extends Feature {
     const members = [...new Set([...(r?.doc?.members || [this.me]), lower(email)])];
     if (!r) {
       // First share: the room goes up whole, owned by whoever shared it.
-      await ref.set({ ...diff({ room: null, items: new Map(), links: new Map() }, local).writes[0][1], members, owner: this.me });
+      await ref.set({ ...diff({ room: null }, local).writes[0][1], members, owner: this.me });
     } else {
       await ref.update({ members });
     }

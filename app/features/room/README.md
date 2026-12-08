@@ -1,22 +1,33 @@
 # Room
 
-One song's room, full screen.
+One song's workspace, full screen (`app.shell.showScreen('room', …)`, `#song-<id>` in the address).
 
-- **Web ⟷ Song.** The same material in two shapes: the web (where things were dropped, a little
-  tilted, with lineage lines) and the song (sections as bands in order). The switch morphs between
-  them; the slider scrubs the morph (`layout.js`: `webLayout`, `songLayout`, `mix`, `ease`).
-- **Fates in the morph.** Placed material flies into its section; material that fed a placed piece
-  tucks in behind it; undecided material waits in "Not in the song yet"; binned material sinks to
-  the Bin, faded. The bar at the top shows the four shares.
-- **Drag.** In the web a card moves anywhere. In the song it lands in the section under it, in
-  order, or in the bin (on a touch screen, drag by the grip).
-- **Add**: Record (uses `recorder`), Lyrics, Words, Picture (big photos are shrunk), Audio file.
-- **Open a card**: write, listen or look; choose its section; Put in the bin / Bring it back;
-  Grow (a new item from this one, kept as lineage); see what it grew from and into; Delete.
-- **Sections**: rename, move up or down, remove (material goes back to undecided), Add a section
-  (the method's suggestions, or any name).
-- **Read**: the song as a sheet: sections in order, lyrics large, words as notes, memos to play.
-- **Delete this song** (trash).
+- **Left strip**: back to Home, the title written down the edge, the song's tags in their colours,
+  and a bar of fates (in the song · feeding it · undecided · bin).
+- **Top bar**: play the song and its time, the title, tools (Select V, Hand H, Rotate R), add
+  (Record, Lyrics, Note, Picture, Audio file), undo/redo, zoom, `room.tools` (share, save as file),
+  and the panel.
+- **Canvas** (`canvas.js`): endless, pan with empty space / wheel / Space / middle button / two
+  fingers, zoom with Ctrl or ⌘ + wheel or pinch, 0 fits everything.
+- **Time scale** (`objects.js` `makeRuler`): ticks, section markers (drag a flag, double-click the
+  line for a new one), the end handle sets the length, click to put the playhead there. It can stand
+  at any angle; everything placed on it turns with it.
+- **Recording strips**: on the time scale in a lane (they play with the song) or free on the canvas
+  at their own angle (Shift while dragging keeps one free). Waveform, play, takes (the stack button
+  flips to the next take; the panel lists them, star the one in use), comment points.
+- **Lyric and note boxes**: double-click to write in place; versions A, B, C… on the box (the
+  starred one is in use). The **pin** under a box hangs it on a moment: drop it on the time scale
+  (the song's time) or on a strip (a moment of that recording, so it moves with it); drop it in
+  empty space to let go. A hung box keeps its offset in the anchor's own frame, so it follows when
+  the line or strip moves or turns, and lights up while that moment plays.
+- **Rotate tool** (`rotate.js`): a dial on the pivot (clicks onto 15° steps; Shift for none; Alt for
+  tenths), an exact angle field, ±15/±1/±0.1 nudges, pivot choice, and a shelf of odd angles
+  (Dutch 12°, Earth tilt 23.4°, Golden 61.8°, Golden angle 137.5°…, Surprise). `[` and `]` nudge.
+- **Panel** (`panel.js`): what is selected (song, section, recording, box, picture): name, place,
+  takes or versions, anchor, colour, text size, width, angle, tags, grow, send to another song, bin,
+  delete; the song's title, tags, length, sections, finished track and method. Then **comments in
+  layers** ("passes"): on the whole thing, a moment of a recording (at its playhead), selected words
+  of a version, a section or the song; show, hide or delete a pass at any time.
+- Keys: Space play/pause, V/H/R, P panel, Delete, Ctrl/⌘+Z and Shift+Ctrl/⌘+Z, Esc, + − 0.
 
-Offers `room` (`open(roomId)`, `kindIcon`). Defines `room.tools` (`{ id, label, icon, order, onClick(roomId) }`).
-Saved data: `shape` → `{ roomId: 0..1 }`, where each room's slider was left.
+Rules with tests: `geometry.js` (ruler and strip frames, anchors, drops, snapping).

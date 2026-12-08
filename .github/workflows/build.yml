@@ -152,16 +152,16 @@ jobs:
           fi
 
       - name: Name the APK
-        run: cp dist/android/app/build/outputs/apk/debug/app-debug.apk Briktion.apk
+        run: cp dist/android/app/build/outputs/apk/debug/app-debug.apk Ripple.apk
 
       - name: Publish it as a release
         if: github.ref_name == 'main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Briktion (build ${{ github.run_number }})
-          body: Open this page on your Android phone, tap **Briktion.apk** to download it, then open the file to install.
-          files: Briktion.apk
+          name: Ripple (build ${{ github.run_number }})
+          body: Open this page on your Android phone, tap **Ripple.apk** to download it, then open the file to install.
+          files: Ripple.apk
           make_latest: true
 
   website:

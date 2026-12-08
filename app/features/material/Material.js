@@ -1,118 +1,163 @@
-// Material: the core of Briktion. It keeps the world (rooms, their items, lineage links and
-// sections) and the files of recordings and pictures, and offers them to every other feature as
-// the `material` service. Methods (the shapes a room can take) arrive through the `methods` slot,
-// as data.
+// Material: the core of Ripple. It keeps the world (rooms, their items, lineage, anchors, takes,
+// lyric versions, comments in layers) and the files of recordings and pictures, and offers them
+// to every other feature as the `material` service. Every change can be undone, per room.
 //
-// Saved data: 'world' → { rooms, items, links } (see model.js). Files: IndexedDB (media.js).
+// Saved data: 'world' → { format: 2, rooms, items, links, comments } (model.js; format 1 is
+// converted on load). Files: IndexedDB (media.js); a file nothing uses any more is cleared on the
+// next start, so undo can always bring a deleted recording back during a session.
 
 import { Feature } from 'folio';
 import * as M from './model.js';
 import { Media } from './media.js';
 
+const UNDO_DEPTH = 80;
+
 export default class Material extends Feature {
   start() {
     this.world = M.mend(this.storage.get('world', null));
     this.files = new Media();
+    this.undo = new Map(); // roomId → { past: [json], future: [json], last: json }
+    if (!M.roomOf(this.world, M.UNSORTED)) M.makeRoom(this.world, { kind: M.UNSORTED, id: M.UNSORTED, title: 'Unsorted' });
+    this.storage.set('world', this.world);
+    // Each room's state as it opens, so the very first change can be undone too.
+    for (const r of this.world.rooms) this.undo.set(r.id, { past: [], future: [], last: JSON.stringify(this.snap(r.id)) });
+    this.on('app:ready', () => this.sweep());
 
-    this.defineSlot('methods', 'A songwriting method, as data: { id, name, about, sections: [names a new room starts with], suggest: [more section names], kinds: [kinds it offers first], prompts: { kind: text }, order }.');
+    this.defineSlot('methods', 'A songwriting method, as data: { id, name, about, markers: [section names a new song starts with], suggest: [more section names], kinds, prompts: { kind: text }, stages, stageOf?(progress), order }.');
 
     const self = this;
+    const W = () => this.world;
+    const commit = (roomId, result) => { this.save(roomId); return result; };
     this.provide('material', {
+      M,
       KINDS: M.KINDS,
+      UNSORTED: M.UNSORTED,
+      TAG_COLORS: M.TAG_COLORS,
       headline: M.headline,
       seconds: M.seconds,
       get world() { return self.world; },
-      rooms: () => [...this.world.rooms].sort((a, b) => b.updated - a.updated),
-      room: (id) => M.roomOf(this.world, id),
-      items: (roomId) => M.itemsIn(this.world, roomId),
-      item: (id) => M.itemOf(this.world, id),
-      links: (roomId) => M.linksIn(this.world, roomId),
-      inSection: (roomId, sectionId) => M.inSection(this.world, roomId, sectionId),
-      parents: (id) => M.parentsOf(this.world, id).map((x) => M.itemOf(this.world, x)).filter(Boolean),
-      children: (id) => M.childrenOf(this.world, id).map((x) => M.itemOf(this.world, x)).filter(Boolean),
-      progress: (roomId) => M.progress(this.world, roomId),
-      fates: (roomId) => M.fates(this.world, roomId),
-      bin: (id, binned = true) => { const item = M.bin(this.world, id, binned); if (item) this.save(item.room); return item; },
+
+      // Reading
+      rooms: () => W().rooms.filter((r) => r.kind !== M.UNSORTED).sort((a, b) => b.updated - a.updated),
+      unsorted: () => M.roomOf(W(), M.UNSORTED),
+      room: (id) => M.roomOf(W(), id),
+      items: (roomId) => M.itemsIn(W(), roomId),
+      item: (id) => M.itemOf(W(), id),
+      links: (roomId) => M.linksIn(W(), roomId),
+      comments: (roomId) => M.commentsIn(W(), roomId),
+      commentsOn: (roomId, target) => M.commentsOn(W(), roomId, target),
+      parents: (id) => M.parentsOf(W(), id).map((x) => M.itemOf(W(), x)).filter(Boolean),
+      children: (id) => M.childrenOf(W(), id).map((x) => M.itemOf(W(), x)).filter(Boolean),
+      fates: (roomId) => M.fates(W(), roomId),
+      progress: (roomId) => M.progress(W(), roomId),
+      length: (roomId) => M.songLength(W(), roomId),
+      anchorTime: (item) => M.anchorTime(W(), item),
+      activeTake: M.activeTake,
+      sectionAt: M.sectionAt,
 
       methods: () => this.slot('methods').items.slice().sort((a, b) => (a.order ?? 50) - (b.order ?? 50)),
       method: (id) => this.slot('methods').items.find((m) => m.id === id) || this.slot('methods').items[0] || null,
 
+      // Rooms
       createRoom: ({ title, method }) => {
         const m = this.use('material').method(method);
-        const room = M.makeRoom(this.world, { title, method: m?.id || method, sections: m?.sections || ['Verse', 'Chorus'] });
-        this.save(room.id);
-        return room;
+        const room = M.makeRoom(W(), { title, method: m?.id || method, markers: m?.markers });
+        return commit(room.id, room);
       },
-      renameRoom: (id, title) => {
-        const room = M.roomOf(this.world, id);
-        if (!room) return null;
-        room.title = M.tidy(title) || room.title;
-        M.touch(this.world, id);
-        this.save(id);
-        return room;
+      updateRoom: (id, changes) => commit(id, M.updateRoom(W(), id, changes)),
+      renameRoom: (id, title) => commit(id, M.updateRoom(W(), id, { title })),
+      removeRoom: (id) => { if (id === M.UNSORTED) return; M.removeRoom(W(), id); this.undo.delete(id); this.save(id); },
+      setFinished: async (roomId, blob, { name, seconds } = {}) => {
+        if (!blob) return commit(roomId, M.updateRoom(W(), roomId, { finished: null }));
+        const media = M.newId('m');
+        await this.keep(media, blob);
+        return commit(roomId, M.updateRoom(W(), roomId, { finished: { media, mime: blob.type || '', seconds: seconds || 0, name: M.tidy(name, 80) || 'Finished track' } }));
       },
-      setMethod: (id, method) => {
-        const room = M.roomOf(this.world, id);
-        if (!room) return null;
-        room.method = method; // material outlives method: nothing else changes
-        M.touch(this.world, id);
-        this.save(id);
-        return room;
+      useTakeAsFinished: (roomId, item) => {
+        const take = M.activeTake(item);
+        if (!take) return null;
+        return commit(roomId, M.updateRoom(W(), roomId, { finished: { media: take.media, mime: take.mime, seconds: take.seconds, name: `${M.headline(item, 40)}, ${take.name}` } }));
       },
-      removeRoom: (id) => {
-        const media = M.removeRoom(this.world, id);
-        for (const m of media) this.files.remove(m);
-        this.save(id);
-      },
+      addTag: (roomId, name, color) => commit(roomId, M.addTag(W(), roomId, name, color)),
+      removeTag: (roomId, tagId) => commit(roomId, M.removeTag(W(), roomId, tagId)),
 
-      // Adds an item; a blob (recording or picture) is stored as a file first.
+      // Items
       addItem: async (roomId, fields, blob = null) => {
         const extra = {};
         if (blob) {
           extra.media = M.newId('m');
           extra.mime = blob.type || '';
-          const kept = await this.files.put(extra.media, blob);
-          if (!kept) this.toast('This browser could not keep the file. It will be gone when you close the app.');
+          await this.keep(extra.media, blob);
         }
         const item = fields.from
-          ? M.grow(this.world, fields.from, { ...fields, from: undefined, ...extra })
-          : M.makeItem(this.world, roomId, { ...fields, ...extra });
-        this.save(roomId);
+          ? M.grow(W(), fields.from, { ...fields, from: undefined, ...extra })
+          : M.makeItem(W(), roomId, { ...fields, ...extra });
+        return commit(item.room, item);
+      },
+      updateItem: (id, changes, { quiet = false } = {}) => {
+        const item = M.updateItem(W(), id, changes);
+        if (item) this.save(item.room, { quiet });
         return item;
       },
-      updateItem: (id, changes) => {
-        const item = M.updateItem(this.world, id, changes);
-        if (item) this.save(item.room);
-        return item;
-      },
-      removeItem: (id) => {
-        const item = M.itemOf(this.world, id);
+      removeItem: (id, places = {}) => {
+        const item = M.itemOf(W(), id);
         if (!item) return;
-        const media = M.removeItem(this.world, id);
-        if (media) this.files.remove(media);
+        M.removeItem(W(), id, places);
         this.save(item.room);
       },
-      link: (fromId, toId) => {
-        const a = M.itemOf(this.world, fromId);
-        const row = a ? M.link(this.world, a.room, fromId, toId, 'grew') : null;
-        if (row) this.save(a.room);
-        return row;
+      moveToRoom: (id, roomId) => {
+        const item = M.itemOf(W(), id);
+        const from = item?.room;
+        const moved = M.moveToRoom(W(), id, roomId);
+        if (moved) { this.save(from); this.save(roomId); }
+        return moved;
       },
-      unlink: (fromId, toId) => {
-        const before = this.world.links.length;
-        this.world.links = this.world.links.filter((l) => !(l.from === fromId && l.to === toId));
-        const a = M.itemOf(this.world, fromId);
-        if (a && before !== this.world.links.length) this.save(a.room);
+      bin: (id, binned = true) => {
+        const item = M.itemOf(W(), id);
+        if (!item) return null;
+        if (binned) { item.binned = true; } else delete item.binned;
+        item.updated = Date.now();
+        return commit(item.room, item);
       },
-      place: (itemId, sectionId, index) => {
-        const item = M.place(this.world, itemId, sectionId, index);
-        if (item) this.save(item.room);
-        return item;
+      link: (fromId, toId) => { const a = M.itemOf(W(), fromId); const row = a ? M.link(W(), a.room, fromId, toId) : null; if (row) this.save(a.room); return row; },
+
+      // Takes
+      addTake: async (itemId, blob, { seconds, name } = {}) => {
+        const item = M.itemOf(W(), itemId);
+        if (!item || !blob) return null;
+        const media = M.newId('m');
+        await this.keep(media, blob);
+        const take = M.addTake(W(), item, { media, mime: blob.type, seconds, name });
+        return commit(item.room, take);
       },
-      addSection: (roomId, name, at) => { const s = M.addSection(this.world, roomId, name, at); this.save(roomId); return s; },
-      renameSection: (roomId, id, name) => { M.renameSection(this.world, roomId, id, name); this.save(roomId); },
-      moveSection: (roomId, id, by) => { const ok = M.moveSection(this.world, roomId, id, by); if (ok) this.save(roomId); return ok; },
-      removeSection: (roomId, id) => { M.removeSection(this.world, roomId, id); this.save(roomId); },
+      chooseTake: (itemId, takeId) => { const item = M.itemOf(W(), itemId); const t = M.chooseTake(item, takeId); if (t) { item.updated = Date.now(); this.save(item.room); } return t; },
+      renameTake: (itemId, takeId, name) => { const item = M.itemOf(W(), itemId); const t = item?.takes?.find((x) => x.id === takeId); if (t) { t.name = M.tidy(name, 60) || t.name; this.save(item.room); } return t; },
+      removeTake: (itemId, takeId) => { const item = M.itemOf(W(), itemId); if (item && M.removeTake(W(), item, takeId)) this.save(item.room); },
+
+      // Versions
+      addVersion: (itemId, text) => { const item = M.itemOf(W(), itemId); const v = M.addVersion(W(), item, text); if (v) this.save(item.room); return v; },
+      chooseVersion: (itemId, vId) => { const item = M.itemOf(W(), itemId); const v = M.chooseVersion(item, vId); if (v) { item.updated = Date.now(); this.save(item.room); } return v; },
+      setVersionText: (itemId, vId, text, { quiet = false } = {}) => { const item = M.itemOf(W(), itemId); const v = M.setVersionText(item, vId, text); if (v) { item.updated = Date.now(); this.save(item.room, { quiet }); } return v; },
+      removeVersion: (itemId, vId) => { const item = M.itemOf(W(), itemId); if (item && M.removeVersion(W(), item, vId)) this.save(item.room); },
+
+      // Anchors and markers
+      setAnchor: (itemId, anchor) => { const item = M.setAnchor(W(), itemId, anchor); if (item) this.save(item.room); return item; },
+      addMarker: (roomId, t, name) => commit(roomId, M.addMarker(W(), roomId, t, name)),
+      updateMarker: (roomId, id, changes, { quiet = false } = {}) => { const m = M.updateMarker(W(), roomId, id, changes); this.save(roomId, { quiet }); return m; },
+      removeMarker: (roomId, id) => commit(roomId, M.removeMarker(W(), roomId, id)),
+
+      // Comments
+      addLayer: (roomId, name) => commit(roomId, M.addLayer(W(), roomId, name)),
+      removeLayer: (roomId, id) => commit(roomId, M.removeLayer(W(), roomId, id)),
+      toggleLayer: (roomId, id) => { const l = M.roomOf(W(), roomId)?.layers.find((x) => x.id === id); if (l) { l.hidden = !l.hidden || undefined; this.save(roomId); } },
+      addComment: (roomId, fields) => commit(roomId, M.addComment(W(), roomId, { by: this.slot('account').items[0]?.name?.() || '', ...fields })),
+      removeComment: (id) => { const c = M.removeComment(W(), id); if (c) this.save(c.room); },
+
+      // Undo, per room
+      undo: (roomId) => this.step(roomId, -1),
+      redo: (roomId) => this.step(roomId, 1),
+      canUndo: (roomId) => !!this.undo.get(roomId)?.past.length,
+      canRedo: (roomId) => !!this.undo.get(roomId)?.future.length,
 
       // Files
       mediaUrl: (id) => this.files.url(id),
@@ -120,28 +165,81 @@ export default class Material extends Feature {
       putMedia: (id, blob) => this.files.put(id, blob),
       get lasting() { return self.files.lasting; },
 
-      // A whole room at once, for room files and syncing: { room, items, links }.
-      snapshot: (roomId) => {
-        const room = M.roomOf(this.world, roomId);
-        if (!room) return null;
-        return JSON.parse(JSON.stringify({ room, items: M.itemsIn(this.world, roomId), links: M.linksIn(this.world, roomId) }));
-      },
-      // Puts a room in, replacing any room with the same id.
-      adopt: ({ room, items = [], links = [] }) => {
-        M.removeRoom(this.world, room.id);
-        const merged = M.mend({ rooms: [...this.world.rooms, room], items: [...this.world.items, ...items], links: [...this.world.links, ...links] });
-        this.world = merged;
-        this.save(room.id);
-        return M.roomOf(this.world, room.id);
+      // A whole room at once, for room files and syncing: { room, items, links, comments }.
+      snapshot: (roomId) => this.snap(roomId),
+      adopt: (snap, { remote = false } = {}) => {
+        this.replace(snap);
+        this.save(snap.room.id, { remote });
+        return M.roomOf(W(), snap.room.id);
       },
       newId: M.newId,
       save: (roomId) => this.save(roomId),
     });
   }
 
-  save(roomId = null) {
-    if (!this.storage.set('world', this.world)) this.toast('The phone is full: the last change could not be saved.');
-    this.emit('material:changed', { room: roomId });
-    this.refresh();
+  snap(roomId) {
+    const room = M.roomOf(this.world, roomId);
+    if (!room) return null;
+    return JSON.parse(JSON.stringify({ room, items: M.itemsIn(this.world, roomId), links: M.linksIn(this.world, roomId), comments: M.commentsIn(this.world, roomId) }));
+  }
+
+  replace({ room, items = [], links = [], comments = [] }) {
+    const w = this.world;
+    const rest = { rooms: w.rooms.filter((r) => r.id !== room.id), items: w.items.filter((i) => i.room !== room.id), links: w.links.filter((l) => l.room !== room.id), comments: w.comments.filter((c) => c.room !== room.id) };
+    this.world = M.mend({ format: 2, rooms: [...rest.rooms, room], items: [...rest.items, ...items], links: [...rest.links, ...links], comments: [...rest.comments, ...comments] });
+  }
+
+  async keep(id, blob) {
+    const kept = await this.files.put(id, blob);
+    if (!kept) this.toast('This browser could not keep the file. It will be gone when you close the app.');
+  }
+
+  // Records the room's state before each change (as the last known state), so undo can go back.
+  save(roomId = null, { quiet = false, remote = false } = {}) {
+    if (roomId) {
+      const now = JSON.stringify(this.snap(roomId));
+      const u = this.undo.get(roomId) || { past: [], future: [], last: null };
+      if (!this.stepping && u.last && u.last !== now && !remote) {
+        // Typing in a box comes as many quiet saves: they fold into one undo step.
+        if (!(quiet && u.quiet)) { u.past.push(u.last); if (u.past.length > UNDO_DEPTH) u.past.shift(); }
+        u.future = [];
+      }
+      u.quiet = quiet;
+      u.last = now;
+      this.undo.set(roomId, u);
+    }
+    if (!this.storage.set('world', this.world)) this.toast('This device is full: the last change could not be saved.');
+    this.emit('material:changed', { room: roomId, quiet, remote });
+    if (!quiet) this.refresh();
+  }
+
+  step(roomId, dir) {
+    const u = this.undo.get(roomId);
+    if (!u) return false;
+    const from = dir < 0 ? u.past : u.future;
+    const to = dir < 0 ? u.future : u.past;
+    if (!from.length) return false;
+    to.push(u.last);
+    const target = from.pop();
+    this.stepping = true;
+    try {
+      const snap = JSON.parse(target);
+      if (snap) this.replace(snap);
+      u.last = target;
+      u.quiet = false;
+      this.save(roomId);
+    } finally { this.stepping = false; }
+    return true;
+  }
+
+  // Clears files that nothing in the world uses any more (from deletes in an earlier session).
+  async sweep() {
+    try {
+      const keys = await this.files.keys();
+      if (!keys) return;
+      const used = new Set();
+      for (const r of this.world.rooms) for (const m of M.mediaOf(this.world, r.id)) used.add(m);
+      for (const k of keys) if (!used.has(k)) await this.files.remove(k);
+    } catch { /* nothing to sweep */ }
   }
 }

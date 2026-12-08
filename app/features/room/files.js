@@ -1,8 +1,6 @@
 // Adding pictures and audio files to a room. Big photos are made smaller first, so a room stays
 // light to keep and to share.
 
-import { ui } from 'folio';
-
 const MAX_SIDE = 1600;
 
 export async function shrink(file) {
@@ -22,24 +20,7 @@ export async function shrink(file) {
   }
 }
 
-export async function addPicture(room, roomId) {
-  const file = await ui.filePicker('image/*').pick();
-  if (!file) return;
-  const blob = await shrink(file);
-  const spot = room.current?.t === 0 ? room.webSpot() : {};
-  await room.m.addItem(roomId, { kind: 'picture', text: '', ...spot }, blob);
-}
-
-export async function addAudioFile(room, roomId) {
-  const file = await ui.filePicker('audio/*').pick();
-  if (!file) return;
-  if (file.size > 25_000_000) return room.toast('That recording is too big (over 25 MB). Trim it first.');
-  const seconds = await duration(file);
-  const spot = room.current?.t === 0 ? room.webSpot() : {};
-  await room.m.addItem(roomId, { kind: 'memo', text: file.name.replace(/\.[a-z0-9]+$/i, ''), seconds, ...spot }, file);
-}
-
-function duration(blob) {
+export function audioDuration(blob) {
   return new Promise((resolve) => {
     const a = new Audio();
     const url = URL.createObjectURL(blob);

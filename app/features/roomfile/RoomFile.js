@@ -18,10 +18,9 @@ export default class RoomFile extends Feature {
     const snap = this.m.snapshot(roomId);
     if (!snap) return;
     const files = {};
-    for (const item of snap.items) {
-      if (!item.media) continue;
-      const blob = await this.m.mediaBlob(item.media);
-      if (blob) files[item.media] = { mime: blob.type || item.mime || '', data: toBase64(new Uint8Array(await blob.arrayBuffer())) };
+    for (const media of this.m.M.mediaOf(this.m.world, roomId)) {
+      const blob = await this.m.mediaBlob(media);
+      if (blob) files[media] = { mime: blob.type || '', data: toBase64(new Uint8Array(await blob.arrayBuffer())) };
     }
     const blob = new Blob([pack(snap, files)], { type: 'application/json' });
     const name = fileName(snap.room.title);
@@ -42,7 +41,7 @@ export default class RoomFile extends Feature {
     const file = await ui.filePicker('').pick();
     if (!file) return;
     let bundle;
-    try { bundle = unpack(await file.text()); } catch (e) { this.toast(e.message); return; }
+    try { bundle = this.upgrade(unpack(await file.text())); } catch (e) { this.toast(e.message); return; }
     const exists = this.m.room(bundle.room.id);
     if (!exists) return this.adopt(bundle);
     const d = ui.dialog({ title: 'You already have this song', size: 'box', onClose: () => d.element.remove() });
@@ -52,6 +51,14 @@ export default class RoomFile extends Feature {
         el('button', { type: 'button', class: 'btn', onclick: () => { d.close(); this.adopt(renew(bundle, this.m.newId)); } }, 'Keep both'),
         el('button', { type: 'button', class: 'btn primary', onclick: () => { d.close(); this.adopt(bundle); } }, 'Replace')));
     d.open();
+  }
+
+  // A first-version file, brought to today's shape (sections become markers, memos get takes...).
+  upgrade(bundle) {
+    if (bundle.format !== 'briktion/1') return bundle;
+    const w = this.m.M.mend({ format: 1, rooms: [bundle.room], items: bundle.items, links: bundle.links });
+    const room = w.rooms.find((r) => r.id === bundle.room.id);
+    return { ...bundle, format: 'briktion/2', room, items: w.items.filter((i) => i.room === room.id), links: w.links.filter((l) => l.room === room.id), comments: w.comments.filter((c) => c.room === room.id) };
   }
 
   async adopt(bundle) {

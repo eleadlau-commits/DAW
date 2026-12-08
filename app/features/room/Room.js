@@ -1,466 +1,704 @@
-// Room: one song's room, opened full screen. The same material is drawn in two shapes, the web
-// (the mess, where things were dropped) and the song (sections in order), and every shape in
-// between: the Web/Song switch morphs from one to the other, and the slider scrubs the morph.
+// Room: one song's workspace, full screen. An endless canvas holding the song's time scale (the
+// ruler, at any angle, with its sections), recording strips (on the ruler in lanes, or free),
+// lyric and text boxes (hung on a moment of the ruler or of a recording, or free) and pictures.
+// A collapsible panel edits whatever is selected and holds its comments in layers.
 //
-// Offers the `room` service: open(roomId). Defines the slot `room.tools` (buttons on a room's
-// top bar). Saved data: 'shape' → { [roomId]: 0..1 } (where each room's slider was left).
+// Offers `room`: open(roomId), close(). Defines `room.tools` ({ id, label, icon, order, onClick(roomId) }).
+// Saved data: 'view' → { [roomId]: { x, y, z } } (where each room was last looked at), 'panel' (open or not).
 
 import { Feature, ui } from 'folio';
-import { webLayout, songLayout, mix, ease, dropTarget } from './layout.js';
-import { openEditor, pickSection } from './editor.js';
-import { openRead } from './read.js';
-import { addPicture, addAudioFile } from './files.js';
-import { kindIcon } from './icons.js';
+import { Canvas, drag } from './canvas.js';
+import * as G from './geometry.js';
+import { makeRuler, makeStrip, makeBox, makePicture, mmss } from './objects.js';
+import { renderPanel } from './panel.js';
+import { RotateTool } from './rotate.js';
+import { icon } from './icons.js';
+import { shrink, audioDuration } from './files.js';
 
 const { el } = ui;
-
-// A bar of what the room's material is to the song: in it, feeding it, undecided, binned.
-export function fateBar(p) {
-  if (!p.total) return [];
-  return ['song', 'feeding', 'loose', 'bin'].map((f) => el('i', { class: `f-${f}`, style: `width:${(p.fates[f] / p.total) * 100}%` }));
-}
-export function fateWords(p) {
-  if (!p.total) return 'Nothing gathered yet';
-  const parts = [`${p.fates.song} in the song`];
-  if (p.fates.feeding) parts.push(`${p.fates.feeding} feeding it`);
-  if (p.fates.loose) parts.push(`${p.fates.loose} undecided`);
-  if (p.fates.bin) parts.push(`${p.fates.bin} in the bin`);
-  return parts.join(' · ');
-}
+const NS = 'http://www.w3.org/2000/svg';
 
 export default class Room extends Feature {
   start() {
     this.m = this.use('material');
-    this.shape = this.storage.get('shape', {});
-    this.audio = null;
-    this.defineSlot('room.tools', 'A button on an open room\'s top bar: { id, label, icon, order, onClick(roomId) }.');
-    this.provide('room', { open: (id) => this.open(id), kindIcon });
-    this.on('material:changed', ({ room }) => { if (this.current && (!room || room === this.current.id)) this.redraw(); });
+    this.player = this.use('player');
+    this.views = this.storage.get('view', {});
+    this.panelOpen = this.storage.get('panel', true);
+    this.defineSlot('room.tools', 'A button in an open room\'s top bar: { id, label, icon, order, onClick(roomId) }.');
+    this.provide('room', { open: (id) => this.open(id), close: () => this.close(), get current() { return this.cur?.id || null; } });
+    this.on('material:changed', ({ room, quiet }) => { if (this.cur && (!room || room === this.cur.id)) this.redraw({ quiet }); });
+    this.player?.onTick((s) => this.tick(s));
+    document.addEventListener('keydown', (e) => this.key(e));
+    window.addEventListener('hashchange', () => this.fromHash());
+    this.on('app:ready', () => this.fromHash());
   }
 
-  // ---- Opening ----
+  fromHash() {
+    const m = location.hash.match(/^#song-(.+)$/);
+    if (m && this.m.room(m[1]) && this.cur?.id !== m[1]) this.open(m[1]);
+    if (!m && this.cur) this.close({ fromHash: true });
+  }
+
+  // ---- Opening and closing ----
 
   open(roomId) {
     const room = this.m.room(roomId);
     if (!room) return;
-    this.close();
-    const t = this.shape[roomId] ?? 0;
-    this.current = { id: roomId, t, cards: new Map(), anim: null };
-    const d = ui.dialog({ title: '', className: 'room-dialog', onClose: () => this.closed() });
-    this.dialog = d;
-
-    this.titleBtn = el('button', { type: 'button', class: 'room-title', title: 'Rename', onclick: () => this.rename() });
-    this.methodChip = el('span', { class: 'room-method' });
-    this.hintLine = el('p', { class: 'room-hint' });
-    this.meter = el('div', { class: 'room-meter fate-bar', role: 'img' });
-
-    this.webBtn = el('button', { type: 'button', onclick: () => this.goTo(0) }, 'Web');
-    this.songBtn = el('button', { type: 'button', onclick: () => this.goTo(1) }, 'Song');
-    this.slider = el('input', { type: 'range', min: '0', max: '1000', value: String(Math.round(t * 1000)), class: 'room-slider', 'aria-label': 'Unfold from web to song',
-      oninput: (e) => { this.stopAnim(); this.setT(Number(e.target.value) / 1000); },
-      onchange: () => this.keepT() });
-    const tools = el('div', { class: 'room-tools' },
-      el('div', { class: 'seg room-seg' }, this.webBtn, this.songBtn),
-      this.slider,
-      el('button', { type: 'button', class: 'btn small', onclick: () => openRead(this, roomId) }, kindIcon('read'), 'Read'),
-      ...this.slot('room.tools').map((tool) => el('button', { type: 'button', class: 'icon-btn ghost', title: tool.label, 'aria-label': tool.label, onclick: () => tool.onClick(roomId) }, ui.icon(tool.icon || 'dots'))),
-      el('button', { type: 'button', class: 'icon-btn ghost', title: 'Delete this song', 'aria-label': 'Delete this song', onclick: () => this.removeRoom() }, ui.icon('trash')));
-
-    this.links = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    this.links.classList.add('room-links');
-    this.bandLayer = el('div', { class: 'room-bands' });
-    this.cardLayer = el('div', { class: 'room-cards' });
-    this.canvas = el('div', { class: 'room-canvas' }, this.links, this.bandLayer, this.cardLayer);
-    this.stage = el('div', { class: 'room-stage', 'data-own-swipe': '' }, this.canvas);
-    // A drag on the stage is the room's own, never a pull that closes the window.
-    this.stage.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
-
-    const add = (kind, label, fn) => el('button', { type: 'button', class: `room-add k-${kind}`, onclick: fn }, kindIcon(kind), el('span', {}, label));
-    const bar = el('div', { class: 'room-addbar' },
-      add('memo', 'Record', () => this.record()),
-      add('lyrics', 'Lyrics', () => this.addText('lyrics')),
-      add('words', 'Words', () => this.addText('words')),
-      add('picture', 'Picture', () => addPicture(this, roomId)),
-      el('button', { type: 'button', class: 'room-add more', title: 'Add an audio file', onclick: () => addAudioFile(this, roomId) }, ui.icon('plus'), el('span', {}, 'Audio file')));
-
-    d.setContent(el('div', { class: 'room' },
-      el('div', { class: 'room-head' }, el('div', { class: 'room-name' }, this.titleBtn, this.methodChip), this.meter,
-        el('button', { type: 'button', class: 'icon-btn ghost room-close', 'aria-label': 'Close the room', onclick: () => this.close() }, ui.icon('close'))),
-      this.hintLine, tools, this.stage, bar));
-    d.open();
-    this.resize = new ResizeObserver(() => this.layout());
-    this.resize.observe(this.stage);
-    this.redraw();
+    if (this.cur) this.teardown();
+    this.cur = { id: roomId, sel: room.kind === 'unsorted' ? null : { type: 'ruler' }, tool: 'select', parts: new Map(), draft: new Map() };
+    // On a phone the panel is a sheet over the canvas: it starts closed.
+    this.phone = matchMedia('(max-width: 680px)').matches;
+    if (this.phone) this.panelOpen = false;
+    this.build(room);
+    this.app.shell.showScreen('room', this.node);
+    if (location.hash !== `#song-${roomId}`) history.pushState(null, '', `#song-${roomId}`);
+    requestAnimationFrame(() => {
+      const v = this.views[roomId];
+      if (v) { this.canvas.x = v.x; this.canvas.y = v.y; this.canvas.z = v.z; this.canvas.apply(); } else this.fit();
+      this.redraw();
+    });
   }
 
-  close() { if (this.dialog) this.dialog.close(); }
-
-  closed() {
-    this.stopAnim();
-    this.resize?.disconnect();
-    this.audio?.pause();
-    this.dialog?.element.remove();
-    this.dialog = null;
-    this.current = null;
+  close({ fromHash = false } = {}) {
+    if (!this.cur) return;
+    this.teardown();
+    this.app.shell.hideScreen('room');
+    if (!fromHash && location.hash.startsWith('#song-')) history.pushState(null, '', location.pathname + location.search);
     this.refresh();
+  }
+
+  teardown() {
+    const c = this.cur;
+    if (this.canvas) this.views[c.id] = { x: Math.round(this.canvas.x), y: Math.round(this.canvas.y), z: Math.round(this.canvas.z * 1000) / 1000 };
+    this.storage.set('view', this.views);
+    this.rotate?.close();
+    if (this.player?.state.playing && this.player.state.roomId === c.id) this.player.pause();
+    this.resizeObs?.disconnect();
+    this.cur = null;
+  }
+
+  // ---- Building the screen ----
+
+  build(room) {
+    const id = room.id;
+    const b = (name, label, fn, cls = '') => el('button', { type: 'button', class: `rp-tb ${cls}`, title: label, 'aria-label': label, onclick: fn }, icon(name));
+    this.titleEl = el('input', { class: 'rp-title', id: 'rp-title', value: room.title, 'aria-label': 'Song title', maxlength: '120',
+      onchange: (e) => this.m.renameRoom(id, e.target.value), onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
+    this.timeEl = el('span', { class: 'rp-time' }, '0:00');
+    this.playBtn = el('button', { type: 'button', class: 'rp-play', title: 'Play the song (Space)', 'aria-label': 'Play the song', onclick: () => this.playSong() }, icon('play'));
+    this.tools = {
+      select: b('select', 'Select and move (V)', () => this.setTool('select')),
+      hand: b('hand', 'Pan the canvas (H, or hold Space)', () => this.setTool('hand')),
+      rotate: b('rotate', 'Rotate tool (R): turn the time scale or what is selected to any angle', () => this.setTool('rotate')),
+    };
+    this.undoBtn = b('undo', 'Undo (Ctrl+Z)', () => this.m.undo(id));
+    this.redoBtn = b('redo', 'Redo (Ctrl+Shift+Z)', () => this.m.redo(id));
+    this.zoomEl = el('button', { type: 'button', class: 'rp-zoom', title: 'Fit everything (0)', onclick: () => this.fit() }, '100%');
+    const add = (kind, label, fn, cls = '') => el('button', { type: 'button', class: `rp-add k-${kind} ${cls}`, title: label, onclick: fn }, icon(kind), el('span', {}, label));
+    const extra = this.slot('room.tools').map((t) => b(t.icon || 'more', t.label, () => t.onClick(id)));
+
+    this.left = el('nav', { class: 'rp-left', 'aria-label': 'Song' });
+    this.top = el('header', { class: 'rp-top' },
+      el('div', { class: 'rp-group rp-transport' }, this.playBtn, this.timeEl),
+      el('div', { class: 'rp-group rp-name' }, this.titleEl),
+      el('div', { class: 'rp-group rp-tools' }, ...Object.values(this.tools)),
+      el('div', { class: 'rp-group rp-adds' },
+        add('memo', 'Record', () => this.record(), 'rp-rec'),
+        add('lyrics', 'Lyrics', () => this.addText('lyrics')),
+        add('words', 'Note', () => this.addText('words')),
+        add('picture', 'Picture', () => this.addPicture()),
+        add('audio', 'Audio file', () => this.addAudio())),
+      el('div', { class: 'rp-group rp-hist' }, this.undoBtn, this.redoBtn, b('minus', 'Zoom out (−)', () => this.canvas.zoomBy(1 / 1.25)), this.zoomEl, b('plus', 'Zoom in (+)', () => this.canvas.zoomBy(1.25))),
+      el('div', { class: 'rp-group rp-more' }, ...extra, b('panel', 'Show or hide the panel (P)', () => this.togglePanel(), 'rp-ptoggle')));
+
+    this.stage = el('div', { class: 'rp-stage', 'data-own-swipe': '' });
+    this.lines = document.createElementNS(NS, 'svg');
+    this.lines.classList.add('rp-lines');
+    this.canvas = new Canvas(this.stage, {
+      onChange: (cv) => { this.zoomEl.textContent = `${Math.round(cv.z * 100)}%`; this.rotate?.position(); },
+      canPan: (e) => this.cur?.tool === 'hand' || this.spaceDown || e.button === 1,
+    });
+    this.canvas.world.append(this.lines);
+    this.layer = el('div', { class: 'rp-objects' });
+    this.canvas.world.append(this.layer);
+    this.stage.addEventListener('emptyclick', () => { if (this.cur.tool === 'select') this.select(null); });
+    this.stage.addEventListener('dragover', (e) => e.preventDefault());
+    this.stage.addEventListener('drop', (e) => this.dropFiles(e));
+
+    this.panel = el('aside', { class: 'rp-panel', 'aria-label': 'Inspector' });
+    this.fab = el('button', { type: 'button', class: 'rp-fab', 'aria-label': 'Show the panel', onclick: () => this.togglePanel() }, icon('panel'));
+    this.stage.append(this.fab);
+    this.node = el('div', { class: `rp-room${this.panelOpen ? '' : ' no-panel'}` }, this.left, el('div', { class: 'rp-main' }, this.top, this.stage), this.panel);
+    this.rotate = new RotateTool(this);
+    this.resizeObs = new ResizeObserver(() => this.rotate?.position());
+    this.resizeObs.observe(this.stage);
   }
 
   // ---- Drawing ----
 
-  redraw() {
-    if (!this.current) return;
-    const room = this.m.room(this.current.id);
-    if (!room) return this.close();
-    const method = this.m.method(room.method);
-    this.titleBtn.textContent = room.title;
-    this.methodChip.textContent = method?.name || 'No method';
-    const p = this.m.progress(room.id);
-    const grown = this.m.links(room.id).length;
-    const stage = method?.stageOf?.({ total: p.total, placed: p.placed, grown, undecided: p.fates.loose });
-    const s = method?.stages?.find((x) => x.id === stage);
-    this.hintLine.replaceChildren(...(s ? [el('b', {}, `${s.name}. `), s.hint] : []));
-    this.meter.replaceChildren(...fateBar(p));
-    const words = fateWords(p);
-    this.meter.setAttribute('aria-label', words);
-    this.meter.title = words;
-    this.drawCards(room);
+  get room() { return this.cur && this.m.room(this.cur.id); }
+
+  // An item as it is now, including where it is being dragged to.
+  view(item) {
+    const d = this.cur.draft.get(item.id);
+    return d ? { ...item, ...d, anchor: d.anchor !== undefined ? d.anchor : item.anchor } : item;
+  }
+
+  rulerNow() {
+    const d = this.cur.draft.get('ruler');
+    return d ? { ...this.room.ruler, ...d } : this.room.ruler;
+  }
+
+  redraw({ quiet = false } = {}) {
+    const c = this.cur;
+    const room = this.room;
+    if (!c || !room) return;
+    if (this.titleEl !== document.activeElement) this.titleEl.value = room.title;
+    this.undoBtn.disabled = !this.m.canUndo(room.id);
+    this.redoBtn.disabled = !this.m.canRedo(room.id);
+    this.drawLeft(room);
     this.layout();
+    // Typing in the panel comes as quiet changes: the panel keeps its focus and isn't redrawn.
+    if (!(quiet && this.panel.contains(document.activeElement))) this.drawPanel();
   }
 
-  drawCards(room) {
-    const items = this.m.items(room.id);
-    const cards = this.current.cards;
-    const keep = new Set(items.map((i) => i.id));
-    for (const [id, node] of cards) if (!keep.has(id)) { node.remove(); cards.delete(id); }
-    for (const item of items) {
-      const node = this.card(item);
-      const old = cards.get(item.id);
-      if (old) old.replaceWith(node); else this.cardLayer.append(node);
-      cards.set(item.id, node);
-    }
-    this.bandLayer.replaceChildren();
+  drawLeft(room) {
+    const tags = room.tags.map((t) => el('span', { class: 'rp-ltag', style: `--tc:${t.color}`, title: t.name }, el('i'), el('b', {}, t.name)));
+    const p = this.m.progress(room.id);
+    this.left.replaceChildren(
+      el('button', { type: 'button', class: 'rp-home', title: 'Back to all songs (Esc)', 'aria-label': 'Back to all songs', onclick: () => this.close() }, icon('back')),
+      el('div', { class: 'rp-lname' }, room.title),
+      el('div', { class: 'rp-ltags' }, tags),
+      el('div', { class: 'rp-lfate', title: `${p.fates.song} in the song · ${p.fates.feeding} feeding it · ${p.fates.loose} undecided · ${p.fates.bin} in the bin` },
+        ...['song', 'feeding', 'loose', 'bin'].map((f) => el('i', { class: `f-${f}`, style: `flex:${p.fates[f] || 0}` }))));
   }
 
-  card(item) {
-    const node = el('div', { class: `room-card k-${item.kind}`, tabindex: '0', role: 'button', 'aria-label': `${this.m.KINDS[item.kind]?.label || 'Item'}: ${this.m.headline(item)}`,
-      onkeydown: (e) => { if (e.key === 'Enter') openEditor(this, item.id); } });
-    const head = el('div', { class: 'card-kind' }, kindIcon(item.kind), el('span', {}, this.m.KINDS[item.kind]?.label || item.kind));
-    const grip = el('span', { class: 'card-grip', title: 'Drag to move', 'aria-hidden': 'true' }, kindIcon('grip'));
-    head.append(grip);
-    node.append(head);
-    if (item.kind === 'picture') {
-      const img = el('img', { alt: item.text || 'Picture', draggable: 'false' });
-      if (item.media) this.m.mediaUrl(item.media).then((u) => { if (u) img.src = u; });
-      node.append(el('div', { class: 'card-pic' }, img));
-      if (item.text) node.append(el('div', { class: 'card-cap' }, this.m.headline(item, 40)));
-    } else if (item.kind === 'memo') {
-      const play = el('button', { type: 'button', class: 'card-play', 'aria-label': 'Play', onclick: (e) => { e.stopPropagation(); this.play(item, play); } }, kindIcon('play'));
-      play.addEventListener('pointerdown', (e) => e.stopPropagation());
-      node.append(el('div', { class: 'card-memo' }, play,
-        el('div', { class: 'card-memo-text' }, el('span', {}, item.text ? this.m.headline(item, 40) : 'Voice memo'), el('small', {}, this.m.seconds(item.seconds) || ''))));
-    } else {
-      node.append(el('div', { class: 'card-text' }, item.text || el('span', { class: 'card-empty' }, 'Empty: tap to write')));
-    }
-    const kids = this.m.children(item.id).length;
-    if (kids) node.append(el('span', { class: 'card-badge', title: `${kids} grew from this` }, `↳ ${kids}`));
-    if (item.binned) node.append(el('span', { class: 'card-binned' }, 'In the bin'));
-    this.dragging(node, item);
-    return node;
-  }
-
-  // Positions for the current t; called on every change, resize and animation frame.
+  // Positions everything from the data (and any drag in progress), creating and removing parts.
   layout() {
-    const c = this.current;
-    if (!c || !this.stage) return;
-    const room = this.m.room(c.id);
-    if (!room) return;
-    const W = Math.max(280, this.stage.clientWidth);
-    const narrow = W < 560;
-    const items = this.m.items(room.id);
+    const c = this.cur;
+    const room = this.room;
+    const ruler = this.rulerNow();
+    const items = this.m.items(room.id).map((i) => this.view(i));
+    const byId = new Map(items.map((i) => [i.id, i]));
     const fates = this.m.fates(room.id);
-    const fate = (i) => fates.get(i.id)?.fate || 'loose';
-    const bySection = new Map(room.sections.map((s) => [s.id, this.m.inSection(room.id, s.id).filter((i) => fate(i) === 'song')]));
-    // Undecided material waits in "Not in the song yet" (an item whose section is gone counts too).
-    const loose = items.filter((i) => fate(i) === 'loose').sort((a, b) => (a.section == null ? 0 : 1) - (b.section == null ? 0 : 1) || a.order - b.order);
-    const binned = items.filter((i) => fate(i) === 'bin');
-    const feeding = items.filter((i) => fate(i) === 'feeding').map((i) => [i.id, fates.get(i.id).host]);
-    c.fates = fates;
-    c.web = webLayout(items, { W, H: this.stage.clientHeight, narrow });
-    c.song = songLayout(room.sections, bySection, loose, { W, narrow, feeding, binned });
-    c.bySection = bySection;
-    c.loose = loose;
-    this.paint();
-  }
+    const comments = this.m.comments(room.id);
+    const hidden = new Set(room.layers.filter((l) => l.hidden).map((l) => l.id));
+    const onTarget = new Map();
+    for (const cm of comments) { if (!onTarget.has(cm.target)) onTarget.set(cm.target, []); onTarget.get(cm.target).push(cm); }
+    const counts = new Map([...onTarget].map(([k, v]) => [k, v.filter((x) => !hidden.has(x.layer)).length]));
+    const sel = c.sel;
+    const keep = new Set();
 
-  paint() {
-    const c = this.current;
-    if (!c?.web) return;
-    const k = ease(c.t);
-    const now = mix(c.web, c.song, k);
-    this.canvas.style.width = `${now.width}px`;
-    this.canvas.style.height = `${now.height}px`;
-    for (const [id, node] of c.cards) {
-      const p = now.pos.get(id);
-      if (!p || node.classList.contains('dragging')) continue;
-      node.style.transform = `translate(${p.x}px, ${p.y}px) rotate(${p.tilt}deg)`;
-      node.style.width = `${p.w}px`;
-      node.style.height = `${p.h}px`;
-      const f = c.fates?.get(id)?.fate || 'loose';
-      node.dataset.fate = f;
-      // Feeding material slides under the card it fed as the song takes shape.
-      node.style.zIndex = f === 'feeding' && k > 0.5 ? '0' : '1';
+    // Ruler (not in Unsorted)
+    if (room.kind !== 'unsorted') {
+      let part = c.parts.get('ruler');
+      if (!part) { part = makeRuler(room); this.wireRuler(part); c.parts.set('ruler', part); this.layer.prepend(part.el); }
+      part.update({ ruler, markers: room.markers, selected: sel?.type === 'ruler', selMarker: sel?.type === 'marker' ? sel.id : null, comments: counts });
+      const lanes = Math.max(-1, ...items.filter((i) => i.kind === 'memo' && i.at != null).map((i) => i.lane || 0)) + 2;
+      part.el.style.setProperty('--lanes', Math.max(3, lanes));
+      keep.add('ruler');
     }
-    this.paintLinks(now, 1 - k);
-    this.paintBands(k);
-    this.canvas.classList.toggle('is-web', c.t === 0);
-    this.canvas.classList.toggle('is-song', c.t === 1);
-    this.webBtn.classList.toggle('on', c.t < 0.5);
-    this.songBtn.classList.toggle('on', c.t >= 0.5);
-    this.webBtn.setAttribute('aria-pressed', String(c.t < 0.5));
-    this.songBtn.setAttribute('aria-pressed', String(c.t >= 0.5));
-  }
 
-  paintLinks(now, alpha) {
-    const svg = this.links;
-    svg.setAttribute('width', now.width);
-    svg.setAttribute('height', now.height);
-    svg.style.opacity = String(alpha);
-    if (alpha < 0.02) { svg.replaceChildren(); return; }
-    const NS = 'http://www.w3.org/2000/svg';
-    const paths = this.m.links(this.current.id).map((l) => {
-      const a = now.pos.get(l.from);
-      const b = now.pos.get(l.to);
-      if (!a || !b) return null;
-      const x1 = a.x + a.w / 2; const y1 = a.y + a.h;
-      const x2 = b.x + b.w / 2; const y2 = b.y;
-      const dy = Math.max(40, Math.abs(y2 - y1) / 2);
-      const path = document.createElementNS(NS, 'path');
-      path.setAttribute('d', `M${x1},${y1} C${x1},${y1 + dy} ${x2},${y2 - dy} ${x2},${y2}`);
-      return path;
-    }).filter(Boolean);
-    svg.replaceChildren(...paths);
-  }
-
-  paintBands(k) {
-    const c = this.current;
-    const room = this.m.room(c.id);
-    if (k < 0.02) { this.bandLayer.replaceChildren(); this.bandLayer.style.opacity = '0'; return; }
-    this.bandLayer.style.opacity = String(k);
-    this.bandLayer.classList.toggle('live', k > 0.5);
-    if (this.bandLayer.childElementCount === c.song.bands.length + 1 && this.bandLayer.dataset.key === this.bandKey(c)) return;
-    this.bandLayer.dataset.key = this.bandKey(c);
-    const nodes = c.song.bands.map((b, i) => {
-      const style = `transform:translate(${b.x}px,${b.y}px);width:${b.w}px;height:${b.h}px`;
-      if (b.kind === 'loose') return el('div', { class: 'room-band loose', style }, el('div', { class: 'band-head' }, el('span', { class: 'band-name' }, b.name), el('span', { class: 'band-count' }, b.count ? `${b.count} undecided` : 'everything has a fate')));
-      if (b.kind === 'bin') return el('div', { class: 'room-band bin', style }, el('div', { class: 'band-head' }, el('span', { class: 'band-name' }, b.name), el('span', { class: 'band-count' }, `${b.count} kept aside, drag one out to bring it back`)));
-      const idx = room.sections.findIndex((s) => s.id === b.id);
-      return el('div', { class: 'room-band', style },
-        el('div', { class: 'band-head' },
-          el('span', { class: 'band-num' }, String(i + 1)),
-          el('button', { type: 'button', class: 'band-name', title: 'Rename', onclick: () => this.renameSection(b.id) }, b.name),
-          el('span', { class: 'band-count' }, b.count ? String(b.count) : 'drag material here'),
-          el('span', { class: 'band-tools' },
-            el('button', { type: 'button', class: 'icon-btn ghost', 'aria-label': 'Move up', disabled: idx === 0, onclick: () => this.m.moveSection(c.id, b.id, -1) }, kindIcon('up')),
-            el('button', { type: 'button', class: 'icon-btn ghost', 'aria-label': 'Move down', disabled: idx === room.sections.length - 1, onclick: () => this.m.moveSection(c.id, b.id, 1) }, kindIcon('down')),
-            el('button', { type: 'button', class: 'icon-btn ghost', 'aria-label': 'Remove section', onclick: () => this.removeSection(b.id) }, ui.icon('close')))));
-    });
-    nodes.push(el('button', { type: 'button', class: 'btn small band-add', style: `transform:translate(8px,${c.song.addY}px)`, onclick: () => this.addSection() }, ui.icon('plus'), 'Add a section'));
-    this.bandLayer.replaceChildren(...nodes);
-  }
-
-  bandKey(c) {
-    return `${c.song.addY}|` + c.song.bands.map((b) => `${b.id}:${b.name}:${b.count}:${Math.round(b.y)}:${Math.round(b.h)}:${Math.round(b.w)}`).join('|');
-  }
-
-  // ---- The morph ----
-
-  setT(t) {
-    if (!this.current) return;
-    this.current.t = Math.max(0, Math.min(1, t));
-    this.slider.value = String(Math.round(this.current.t * 1000));
-    this.paint();
-  }
-
-  keepT() {
-    if (!this.current) return;
-    this.shape[this.current.id] = Math.round(this.current.t * 1000) / 1000;
-    this.storage.set('shape', this.shape);
-  }
-
-  goTo(target) {
-    const c = this.current;
-    if (!c) return;
-    this.stopAnim();
-    if (ui.reduceMotion()) { this.setT(target); this.keepT(); return; }
-    const from = c.t;
-    const ms = 650 * Math.abs(target - from) + 150;
-    const t0 = performance.now();
-    const step = (now) => {
-      const f = Math.min(1, (now - t0) / ms);
-      this.setT(from + (target - from) * f);
-      if (f < 1) c.anim = requestAnimationFrame(step);
-      else { c.anim = null; this.keepT(); }
-    };
-    c.anim = requestAnimationFrame(step);
-  }
-
-  stopAnim() {
-    if (this.current?.anim) cancelAnimationFrame(this.current.anim);
-    if (this.current) this.current.anim = null;
-  }
-
-  // ---- Dragging: in the web a card moves freely; in the song it lands in a section ----
-
-  dragging(node, item) {
-    let start = null;
-    const down = (e) => {
-      if (e.button !== 0 || !this.current) return;
-      const t = this.current.t;
-      const onGrip = !!e.target.closest('.card-grip');
-      // On a touch screen in the song, only the grip drags, so the page still scrolls.
-      if (e.pointerType === 'touch' && t > 0 && !onGrip) { start = { tapOnly: true, x: e.clientX, y: e.clientY }; return; }
-      const p = (t === 0 ? this.current.web : t === 1 ? this.current.song : null)?.pos.get(item.id);
-      start = { x: e.clientX, y: e.clientY, p, moved: false, tapOnly: !p };
-      node.setPointerCapture?.(e.pointerId);
-    };
-    const move = (e) => {
-      if (!start || start.tapOnly) return;
-      const dx = e.clientX - start.x; const dy = e.clientY - start.y;
-      if (!start.moved && Math.hypot(dx, dy) < 6) return;
-      if (!start.moved) { start.moved = true; node.classList.add('dragging'); }
-      node.style.transform = `translate(${start.p.x + dx}px, ${start.p.y + dy}px) rotate(${this.current.t === 0 ? 2 : 0}deg) scale(1.03)`;
-      if (this.current.t === 1) this.markDrop(start.p.x + dx + start.p.w / 2, start.p.y + dy + 20);
-    };
-    const up = (e) => {
-      const s = start;
-      start = null;
-      if (!s) return;
-      if (s.tapOnly) {
-        if (Math.hypot(e.clientX - s.x, e.clientY - s.y) < 8) openEditor(this, item.id);
-        return;
-      }
-      if (!s.moved) { openEditor(this, item.id); return; }
-      node.classList.remove('dragging');
-      this.markDrop(null);
-      const x = s.p.x + (e.clientX - s.x);
-      const y = s.p.y + (e.clientY - s.y);
-      if (this.current.t === 0) {
-        this.m.updateItem(item.id, { x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)) });
+    const labelFor = (i) => (i.kind === 'lyrics' ? 'Lyrics' : 'Note');
+    for (const item of items) {
+      keep.add(item.id);
+      let part = c.parts.get(item.id);
+      const fate = fates.get(item.id)?.fate;
+      const selected = sel?.type === 'item' && sel.id === item.id;
+      const cms = onTarget.get(item.id) || [];
+      if (item.kind === 'memo') {
+        if (!part) { part = makeStrip(this.player || { peaks: async () => null }); this.wireStrip(part, item.id); c.parts.set(item.id, part); this.layer.append(part.el); }
+        part.update({ item, frame: G.stripFrame(ruler, item), selected, fate, comments: cms, hiddenLayers: hidden });
+      } else if (item.kind === 'picture') {
+        if (!part) { part = makePicture(this.m); this.wirePicture(part, item.id); c.parts.set(item.id, part); this.layer.append(part.el); }
+        part.update({ item, selected, fate, comments: cms, hiddenLayers: hidden });
       } else {
-        const c = this.current;
-        const target = dropTarget(c.song, c.bySection, c.loose, x + s.p.w / 2, y + 20, item.id);
-        if (target?.bin) this.m.bin(item.id, true);
-        else if (target) {
-          if (item.binned && target.section == null) this.m.bin(item.id, false);
-          else this.m.place(item.id, target.section, target.index);
-        } else this.paint();
+        if (!part) { part = makeBox(this.m); this.wireBox(part, item.id); c.parts.set(item.id, part); this.layer.append(part.el); }
+        const pos = G.boxPlace(ruler, item, (id) => byId.get(id));
+        part.update({ item, pos, selected, fate, comments: cms, hiddenLayers: hidden, time: this.m.anchorTime(item) ?? (item.anchor ? item.anchor.t : null), label: labelFor(item) });
+        part.pos = pos;
       }
-    };
-    node.addEventListener('pointerdown', down);
-    node.addEventListener('pointermove', move);
-    node.addEventListener('pointerup', up);
-    node.addEventListener('pointercancel', () => { start = null; node.classList.remove('dragging'); this.markDrop(null); this.paint(); });
+    }
+    for (const [id, part] of c.parts) if (!keep.has(id)) { part.el.remove(); c.parts.delete(id); }
+    requestAnimationFrame(() => this.drawLines(items, ruler, byId));
+    this.rotate?.position();
+    this.tick(this.player?.state);
   }
 
-  markDrop(x, y) {
-    const c = this.current;
-    const bands = [...this.bandLayer.querySelectorAll('.room-band')];
-    const i = x == null ? -1 : c.song.bands.findIndex((b) => y >= b.y && y <= b.y + b.h);
-    bands.forEach((b, j) => b.classList.toggle('drop', j === i));
+  // Anchor threads: from each hung box's pin to the moment it hangs on.
+  drawLines(items, ruler, byId) {
+    const c = this.cur;
+    if (!c) return;
+    const paths = [];
+    for (const item of items) {
+      if (!item.anchor || item.kind === 'memo' || item.kind === 'picture') continue;
+      const part = c.parts.get(item.id);
+      const at = G.anchorPlace(ruler, item, (id) => byId.get(id));
+      if (!part || !at) continue;
+      const h = part.el.offsetHeight || 60;
+      const w = part.el.offsetWidth || 200;
+      const pos = part.pos;
+      // The pin sits at the box's bottom middle (or top middle when the box hangs below).
+      const below = item.anchor.dy > 0;
+      const pin = G.onLine({ x: pos.x, y: pos.y }, pos.angle, w / 2, below ? 0 : h);
+      const sel = c.sel?.type === 'item' && c.sel.id === item.id;
+      const line = document.createElementNS(NS, 'path');
+      const mid = { x: (pin.x + at.point.x) / 2, y: (pin.y + at.point.y) / 2 };
+      line.setAttribute('d', `M${pin.x},${pin.y} Q${mid.x},${pin.y} ${at.point.x},${at.point.y}`);
+      line.setAttribute('class', `rp-thread${sel ? ' sel' : ''}${item.anchor.to === 'ruler' ? '' : ' to-rec'}`);
+      const dot = document.createElementNS(NS, 'circle');
+      dot.setAttribute('cx', at.point.x); dot.setAttribute('cy', at.point.y); dot.setAttribute('r', 4.5);
+      dot.setAttribute('class', `rp-knot${item.anchor.to === 'ruler' ? '' : ' to-rec'}`);
+      paths.push(line, dot);
+      part.pin.style.top = below ? '-13px' : '';
+      part.pin.style.bottom = below ? 'auto' : '';
+    }
+    if (c.pinDrag) paths.push(c.pinDrag);
+    this.lines.replaceChildren(...paths);
+  }
+
+  drawPanel() {
+    if (!this.cur) return;
+    renderPanel(this, this.panel);
+  }
+
+  // ---- Playback ----
+
+  playSong() {
+    const s = this.player?.state;
+    if (s?.playing && s.mode === 'song' && s.roomId === this.cur.id) return this.player.pause();
+    const from = s?.mode === 'song' && s.roomId === this.cur.id ? s.t : 0;
+    this.player?.playSong(this.cur.id, from);
+  }
+
+  tick(s) {
+    const c = this.cur;
+    if (!c || !s) return;
+    const room = this.room;
+    if (!room) return;
+    const ruler = this.rulerNow();
+    const songMode = s.mode === 'song' && s.roomId === room.id;
+    this.playBtn.replaceChildren(icon(songMode && s.playing ? 'pause' : 'play'));
+    this.playBtn.classList.toggle('on', songMode && s.playing);
+    this.timeEl.textContent = songMode || s.mode === 'rec' ? mmss(s.t) : '0:00';
+    c.parts.get('ruler')?.playhead(songMode ? s.t : null, ruler);
+    const nowT = songMode ? s.t : null;
+    const items = this.m.items(room.id);
+    // Words hung on the song light up from their moment until the next words on the same thing.
+    const hung = items.filter((i) => i.anchor && i.kind !== 'memo' && i.kind !== 'picture').map((i) => ({ i, t: this.m.anchorTime(i), to: i.anchor.to, rt: i.anchor.t }));
+    for (const item of items) {
+      const part = c.parts.get(item.id);
+      if (!part) continue;
+      if (item.kind === 'memo') {
+        const mine = s.mode === 'rec' && s.itemId === item.id;
+        part.playing(mine && s.playing);
+        part.playhead(mine ? s.t : songMode && item.at != null ? s.t - item.at : null, item.seconds);
+      } else if (part.glow) {
+        const h = hung.find((x) => x.i.id === item.id);
+        let on = false;
+        if (h && songMode && h.t != null && s.playing) on = isNow(h.t, hung.filter((x) => x.t != null).map((x) => x.t), nowT);
+        if (h && s.mode === 'rec' && s.itemId === h.to && s.playing) on = isNow(h.rt, hung.filter((x) => x.to === h.to).map((x) => x.rt), s.t);
+        part.glow(on);
+      }
+    }
+  }
+
+  // ---- Selection and tools ----
+
+  select(sel) {
+    if (!this.cur) return;
+    this.cur.sel = sel;
+    if (sel?.type !== 'item' || sel.id !== this.cur.wordSel?.id) this.cur.wordSel = null;
+    this.rotate?.follow(sel);
+    this.layout();
+    this.drawPanel();
+  }
+
+  setTool(tool) {
+    if (!this.cur) return;
+    this.cur.tool = tool;
+    for (const [k, b] of Object.entries(this.tools)) b.classList.toggle('on', k === tool);
+    this.stage.classList.toggle('tool-hand', tool === 'hand');
+    if (tool === 'rotate') this.rotate.openFor(this.cur.sel?.type === 'item' ? this.cur.sel.id : 'ruler');
+    else this.rotate.close();
+  }
+
+  togglePanel() {
+    this.panelOpen = !this.panelOpen;
+    if (!this.phone) this.storage.set('panel', this.panelOpen);
+    this.node.classList.toggle('no-panel', !this.panelOpen);
+  }
+
+  fit() {
+    const c = this.cur;
+    if (!c) return;
+    const room = this.room;
+    let box = null;
+    const grow = (x, y) => { box = box ? { left: Math.min(box.left, x), top: Math.min(box.top, y), right: Math.max(box.right, x), bottom: Math.max(box.bottom, y) } : { left: x, top: y, right: x, bottom: y }; };
+    if (room.kind !== 'unsorted') {
+      const r = room.ruler;
+      for (const t of [0, r.seconds]) for (const a of [-140, G.laneOffset(3)]) { const p = G.rulerPoint(r, t, a); grow(p.x, p.y); }
+    }
+    for (const i of this.m.items(room.id)) {
+      const part = c.parts.get(i.id);
+      const pos = i.kind === 'memo' ? G.stripFrame(room.ruler, i).origin : part?.pos || { x: i.x, y: i.y };
+      grow(pos.x, pos.y); grow(pos.x + (part?.el.offsetWidth || 240), pos.y + (part?.el.offsetHeight || 120));
+    }
+    this.canvas.fit(box || { left: 0, top: 0, right: 900, bottom: 600 });
+  }
+
+  // The middle of what's on screen, in canvas units.
+  centre(dx = 0, dy = 0) {
+    const r = this.stage.getBoundingClientRect();
+    const p = this.canvas.toCanvas(r.left + r.width / 2, r.top + r.height / 2);
+    return { x: Math.round(p.x + dx), y: Math.round(p.y + dy) };
+  }
+
+  key(e) {
+    if (!this.cur || document.querySelector('dialog[open]')) return;
+    const typing = e.target.matches?.('input, textarea, select, [contenteditable]');
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); if (e.shiftKey) this.m.redo(this.cur.id); else this.m.undo(this.cur.id); return; }
+    if (mod && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); this.m.redo(this.cur.id); return; }
+    if (typing) { if (e.key === 'Escape') e.target.blur(); return; }
+    if (e.key === ' ') { e.preventDefault(); if (!e.repeat) { this.spaceDown = true; const up = (ev) => { if (ev.key === ' ') { document.removeEventListener('keyup', up); this.spaceDown = false; if (!this.canvas.panned) this.playSong(); } }; this.canvas.panned = false; document.addEventListener('keyup', up); } return; }
+    const k = e.key.toLowerCase();
+    if (k === 'v') this.setTool('select');
+    else if (k === 'h') this.setTool('hand');
+    else if (k === 'r') this.setTool(this.cur.tool === 'rotate' ? 'select' : 'rotate');
+    else if (k === 'p') this.togglePanel();
+    else if (k === '0') this.fit();
+    else if (k === '+' || k === '=') this.canvas.zoomBy(1.25);
+    else if (k === '-') this.canvas.zoomBy(1 / 1.25);
+    else if (e.key === 'Escape') { if (this.cur.tool !== 'select') this.setTool('select'); else if (this.cur.sel) this.select(null); else this.close(); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && this.cur.sel) { e.preventDefault(); this.removeSelected(); }
+    else return;
+    e.preventDefault();
+  }
+
+  removeSelected() {
+    const s = this.cur.sel;
+    if (!s) return;
+    if (s.type === 'item') {
+      const item = this.m.item(s.id);
+      // Boxes hung on it keep their place on screen if they must be let go.
+      const places = {};
+      for (const [id, part] of this.cur.parts) if (part.pos) places[id] = { x: Math.round(part.pos.x), y: Math.round(part.pos.y) };
+      this.m.removeItem(s.id, places);
+      this.toast(`${this.m.KINDS[item?.kind]?.label || 'Item'} deleted. Ctrl+Z brings it back.`);
+    } else if (s.type === 'marker') this.m.removeMarker(this.cur.id, s.id);
+    this.select(null);
+  }
+
+  // ---- Wiring the ruler ----
+
+  wireRuler(part) {
+    const c = () => this.cur;
+    part.track.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || this.cur.tool === 'hand' || this.spaceDown) return;
+      const r0 = { ...this.room.ruler };
+      drag(this.canvas, e, {
+        onMove: (p, { dx, dy }) => { c().draft.set('ruler', { x: r0.x + dx, y: r0.y + dy }); this.layout(); },
+        onEnd: (p, { moved, cancelled }) => {
+          const d = c().draft.get('ruler');
+          c().draft.delete('ruler');
+          if (moved && d && !cancelled) this.m.updateRoom(c().id, { ruler: { x: Math.round(d.x), y: Math.round(d.y) } });
+          else if (!moved) { this.select({ type: 'ruler' }); this.player?.cueSong(c().id, Math.max(0, Math.min(r0.seconds, G.rulerTime(r0, p).t))); }
+          this.layout();
+        },
+      });
+    });
+    part.track.addEventListener('dblclick', (e) => {
+      const p = this.canvas.toCanvas(e.clientX, e.clientY);
+      const t = Math.round(G.rulerTime(this.room.ruler, p).t);
+      const m = this.m.addMarker(this.cur.id, t, this.nextSectionName(t));
+      if (m) this.select({ type: 'marker', id: m.id });
+    });
+    part.end.addEventListener('pointerdown', (e) => {
+      const r0 = { ...this.room.ruler };
+      drag(this.canvas, e, {
+        onMove: (p) => { c().draft.set('ruler', { seconds: Math.max(10, Math.round(G.rulerTime(r0, p).t)) }); this.layout(); },
+        onEnd: (p, { moved }) => { const d = c().draft.get('ruler'); c().draft.delete('ruler'); if (moved && d) this.m.updateRoom(c().id, { ruler: { seconds: d.seconds } }); this.layout(); },
+      });
+    });
+    part.marks.addEventListener('pointerdown', (e) => {
+      const flag = e.target.closest('.rp-mark');
+      if (!flag || e.button !== 0) return;
+      const id = flag.dataset.marker;
+      const r0 = this.room.ruler;
+      drag(this.canvas, e, {
+        onMove: (p) => { const t = Math.max(0, Math.min(r0.seconds, G.rulerTime(r0, p).t)); flag.style.left = `${t * r0.pps}px`; flag.querySelector('small').textContent = mmss(t); flag.dataset.t = t; },
+        onEnd: (p, { moved }) => {
+          if (moved && flag.dataset.t) this.m.updateMarker(c().id, id, { t: Math.round(Number(flag.dataset.t) * 4) / 4 });
+          this.select({ type: 'marker', id });
+        },
+      });
+    });
+  }
+
+  nextSectionName(t) {
+    const room = this.room;
+    const method = this.m.method(room.method);
+    const used = room.markers.map((m) => m.name);
+    const options = method?.suggest || ['Verse', 'Chorus', 'Bridge'];
+    const prev = this.m.sectionAt(room, t)?.name;
+    if (prev === 'Verse') return 'Chorus';
+    if (prev === 'Chorus') return used.includes('Bridge') ? 'Verse' : 'Bridge';
+    return options.find((o) => !used.includes(o)) || 'Section';
+  }
+
+  // ---- Wiring a recording strip ----
+
+  wireStrip(part, id) {
+    const c = () => this.cur;
+    part.play.addEventListener('click', () => {
+      const s = this.player?.state;
+      if (s?.playing && s.mode === 'rec' && s.itemId === id) this.player.pause();
+      else this.player?.playRecording(id, s?.mode === 'rec' && s.itemId === id ? s.t : 0);
+    });
+    part.takes.addEventListener('click', () => {
+      const item = this.m.item(id);
+      const i = item.takes.findIndex((t) => t.id === item.active);
+      const next = item.takes[(i + 1) % item.takes.length];
+      if (next) { this.m.chooseTake(id, next.id); this.toast(`${next.name} in use`); }
+    });
+    part.el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || this.cur.tool === 'hand' || this.spaceDown) return;
+      if (this.cur.tool === 'rotate') { this.rotate.openFor(id); this.select({ type: 'item', id }); return; }
+      const item = this.m.item(id);
+      const ruler = this.room.ruler;
+      const f0 = G.stripFrame(ruler, item);
+      drag(this.canvas, e, {
+        onStart: () => part.el.classList.add('dragging'),
+        onMove: (p, { dx, dy, e: ev }) => {
+          const origin = { x: f0.origin.x + dx, y: f0.origin.y + dy };
+          // Shift keeps a strip off the ruler; otherwise it snaps into a lane when it's near one.
+          const land = ev.shiftKey ? { at: null, x: origin.x, y: origin.y, angle: f0.angle } : G.stripDrop(ruler, origin, f0.angle, f0.angle);
+          if (land.at == null && f0.onRuler && !ev.shiftKey) land.angle = f0.angle;
+          c().draft.set(id, land.at != null ? { at: land.at, lane: land.lane } : { at: null, x: land.x, y: land.y, angle: land.angle });
+          this.layout();
+        },
+        onEnd: (p, { moved, cancelled }) => {
+          part.el.classList.remove('dragging');
+          const d = c().draft.get(id);
+          c().draft.delete(id);
+          if (moved && d && !cancelled) this.m.updateItem(id, d.at != null ? { at: d.at, lane: d.lane } : { at: null, x: Math.round(d.x), y: Math.round(d.y), angle: d.angle });
+          else if (!moved) {
+            this.select({ type: 'item', id });
+            // A click on the strip moves this recording's playhead there.
+            const q = G.project(f0.origin, f0.angle, p);
+            const t = Math.max(0, Math.min(item.seconds || 0, q.along / f0.pps));
+            this.cur.recT = { id, t };
+            this.player?.cueRecording(id, t);
+          }
+          this.layout();
+        },
+      });
+    });
+  }
+
+  // ---- Wiring a text or lyric box ----
+
+  wireBox(part, id) {
+    const c = () => this.cur;
+    part.vers.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-version]');
+      if (b) this.m.chooseVersion(id, b.dataset.version);
+    });
+    part.el.addEventListener('dblclick', (e) => { if (!e.target.closest('.rp-pin, .rp-vers')) this.editInline(part, id); });
+    part.el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || part.editing || this.cur.tool === 'hand' || this.spaceDown) return;
+      if (this.cur.tool === 'rotate') { this.rotate.openFor(id); this.select({ type: 'item', id }); return; }
+      const item = this.m.item(id);
+      const ruler = this.room.ruler;
+      const recs = new Map(this.m.items(this.cur.id).map((i) => [i.id, i]));
+      const at = G.anchorPlace(ruler, item, (x) => recs.get(x));
+      const start = part.pos;
+      drag(this.canvas, e, {
+        onMove: (p, { dx, dy }) => {
+          const to = { x: start.x + dx, y: start.y + dy };
+          c().draft.set(id, at ? { anchor: { ...item.anchor, ...G.offsetFor(at, to) } } : { x: to.x, y: to.y });
+          this.layout();
+        },
+        onEnd: (p, { moved, cancelled }) => {
+          const d = c().draft.get(id);
+          c().draft.delete(id);
+          if (moved && d && !cancelled) {
+            if (d.anchor) this.m.setAnchor(id, d.anchor);
+            else this.m.updateItem(id, { x: Math.round(d.x), y: Math.round(d.y) });
+          } else if (!moved) this.select({ type: 'item', id });
+          this.layout();
+        },
+      });
+    });
+    // The pin: drag it onto the ruler or a recording to hang the box there; into empty space to let go.
+    part.pin.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const item = this.m.item(id);
+      const ruler = this.room.ruler;
+      const recs = this.m.items(this.cur.id).filter((i) => i.kind === 'memo' && !i.binned);
+      const line = document.createElementNS(NS, 'path');
+      line.setAttribute('class', 'rp-thread live');
+      const from = () => { const r = part.pin.getBoundingClientRect(); return this.canvas.toCanvas(r.left + r.width / 2, r.top + r.height / 2); };
+      const p0 = from();
+      drag(this.canvas, e, {
+        slop: 2,
+        onStart: () => { c().pinDrag = line; this.stage.classList.add('pinning'); },
+        onMove: (p) => {
+          const target = G.anchorTarget(ruler, recs, p, 36 / this.canvas.z);
+          line.setAttribute('d', `M${p0.x},${p0.y} L${p.x},${p.y}`);
+          line.classList.toggle('ok', !!target);
+          this.hoverTarget(target);
+          this.lines.append(line);
+        },
+        onEnd: (p, { moved }) => {
+          c().pinDrag = null;
+          this.stage.classList.remove('pinning');
+          this.hoverTarget(null);
+          if (!moved) { this.select({ type: 'item', id }); this.layout(); return; }
+          const target = G.anchorTarget(ruler, recs, p, 36 / this.canvas.z);
+          const box = part.pos;
+          if (target) {
+            const recById = new Map(recs.map((r) => [r.id, r]));
+            const atNew = G.anchorPlace(ruler, { anchor: { ...target, dx: 0, dy: 0 } }, (x) => recById.get(x));
+            const off = G.offsetFor(atNew, { x: box.x, y: box.y });
+            this.m.setAnchor(id, { ...target, ...off });
+            this.toast(target.to === 'ruler' ? `Anchored to the song at ${mmss(target.t)}` : `Anchored to "${this.m.headline(recById.get(target.to), 30)}" at ${mmss(target.t)}`);
+          } else if (item.anchor) {
+            this.m.setAnchor(id, null);
+            this.m.updateItem(id, { x: Math.round(box.x), y: Math.round(box.y), angle: Math.round(box.angle * 10) / 10 });
+            this.toast('Let go: these words are free on the canvas.');
+          }
+          this.select({ type: 'item', id });
+        },
+      });
+    });
+  }
+
+  hoverTarget(target) {
+    for (const [id, part] of this.cur.parts) part.el.classList.toggle('target', !!target && (target.to === id || (target.to === 'ruler' && id === 'ruler')));
+  }
+
+  // Writing straight into a box on the canvas.
+  editInline(part, id) {
+    const item = this.m.item(id);
+    if (!item || part.editing) return;
+    part.editing = true;
+    this.select({ type: 'item', id });
+    const vid = item.active;
+    const ta = el('textarea', { class: 'rp-inline', spellcheck: 'true', 'aria-label': 'Write' });
+    ta.value = item.text || '';
+    part.body.replaceChildren(ta);
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = `${ta.scrollHeight}px`; };
+    ta.addEventListener('input', () => { grow(); this.m.setVersionText(id, vid, ta.value, { quiet: true }); });
+    ta.addEventListener('pointerdown', (e) => e.stopPropagation());
+    const remember = () => { this.cur.wordSel = ta.selectionEnd > ta.selectionStart ? { id, version: vid, start: ta.selectionStart, end: ta.selectionEnd } : null; this.panelHint?.(); };
+    for (const ev of ['select', 'keyup', 'mouseup']) ta.addEventListener(ev, remember);
+    ta.addEventListener('keydown', (e) => { if (e.key === 'Escape') ta.blur(); e.stopPropagation(); });
+    ta.addEventListener('blur', () => { part.editing = false; this.m.setVersionText(id, vid, ta.value); this.layout(); });
+    requestAnimationFrame(() => { grow(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
+  }
+
+  // ---- Wiring a picture ----
+
+  wirePicture(part, id) {
+    const c = () => this.cur;
+    part.el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || this.cur.tool === 'hand' || this.spaceDown) return;
+      if (this.cur.tool === 'rotate') { this.rotate.openFor(id); this.select({ type: 'item', id }); return; }
+      const item = this.m.item(id);
+      drag(this.canvas, e, {
+        onMove: (p, { dx, dy }) => { c().draft.set(id, { x: item.x + dx, y: item.y + dy }); this.layout(); },
+        onEnd: (p, { moved }) => { const d = c().draft.get(id); c().draft.delete(id); if (moved && d) this.m.updateItem(id, { x: Math.round(d.x), y: Math.round(d.y) }); else this.select({ type: 'item', id }); this.layout(); },
+      });
+    });
+    part.size.addEventListener('pointerdown', (e) => {
+      const item = this.m.item(id);
+      const w0 = item.w || 220;
+      drag(this.canvas, e, {
+        onMove: (p, { dx, dy }) => { const v = G.unrotate({ x: dx, y: dy }, item.angle || 0); c().draft.set(id, { w: Math.max(80, Math.min(1200, w0 + v.x)) }); this.layout(); },
+        onEnd: (p, { moved }) => { const d = c().draft.get(id); c().draft.delete(id); if (moved && d) this.m.updateItem(id, { w: Math.round(d.w) }); this.layout(); },
+      });
+    });
   }
 
   // ---- Adding material ----
 
-  // A place in the web near the middle of what's on screen.
-  webSpot() {
-    const s = this.stage;
-    const jitter = () => Math.round((Math.random() - 0.5) * 80);
-    return { x: Math.max(8, Math.round(s.scrollLeft + s.clientWidth / 2 - 100 + jitter())), y: Math.max(8, Math.round(s.scrollTop + s.clientHeight / 2 - 60 + jitter())) };
+  // A new recording lands on the ruler at the playhead, in the first lane free there.
+  freeLane(at, seconds) {
+    const strips = this.m.items(this.cur.id).filter((i) => i.kind === 'memo' && i.at != null && !i.binned);
+    for (let lane = 0; lane < G.LANES; lane++) {
+      if (!strips.some((s) => s.lane === lane && s.at < at + seconds && s.at + Math.max(s.seconds || 0, 3) > at)) return lane;
+    }
+    return 0;
+  }
+
+  async record(intoId = null) {
+    const rec = this.use('recorder');
+    if (!rec) return this.addAudio();
+    const roomId = this.cur.id;
+    const take = await rec.record();
+    if (!take || !this.cur) return;
+    if (intoId) { await this.m.addTake(intoId, take.blob, { seconds: take.seconds }); this.toast('New take stacked on the strip.'); return; }
+    const room = this.room;
+    if (room.kind === 'unsorted') {
+      const item = await this.m.addItem(roomId, { kind: 'memo', seconds: take.seconds, ...this.centre(-120, 0) }, take.blob);
+      this.select({ type: 'item', id: item.id });
+      return;
+    }
+    const s = this.player?.state;
+    const at = Math.max(0, Math.round((s?.mode === 'song' && s.roomId === roomId ? s.t : 0) * 4) / 4);
+    const item = await this.m.addItem(roomId, { kind: 'memo', seconds: take.seconds, at, lane: this.freeLane(at, take.seconds) }, take.blob);
+    this.select({ type: 'item', id: item.id });
   }
 
   async addText(kind) {
-    const item = await this.m.addItem(this.current.id, { kind, text: '', ...(this.current.t === 0 ? this.webSpot() : {}) });
-    openEditor(this, item.id, { fresh: true });
+    const sel = this.cur.sel;
+    const fields = { kind, text: '', ...this.centre(-120, -60) };
+    // With a recording selected, new lyrics hang on it at its playhead.
+    const strip = sel?.type === 'item' && this.m.item(sel.id)?.kind === 'memo' ? this.m.item(sel.id) : null;
+    if (strip && kind === 'lyrics') {
+      const t = this.cur.recT?.id === strip.id ? this.cur.recT.t : 0;
+      fields.anchor = { to: strip.id, t: Math.round(t * 100) / 100, dx: -40, dy: -120 };
+    }
+    const item = await this.m.addItem(this.cur.id, fields);
+    this.select({ type: 'item', id: item.id });
+    requestAnimationFrame(() => { const part = this.cur?.parts.get(item.id); if (part) this.editInline(part, item.id); });
   }
 
-  async record() {
-    const rec = this.use('recorder');
-    if (!rec) return addAudioFile(this, this.current.id);
-    const roomId = this.current.id;
-    const take = await rec.record();
-    if (!take) return;
-    await this.m.addItem(roomId, { kind: 'memo', text: '', seconds: take.seconds, ...(this.current?.t === 0 ? this.webSpot() : {}) }, take.blob);
-    this.toast('Memo kept.');
+  async addPicture(file = null) {
+    const f = file || await ui.filePicker('image/*').pick();
+    if (!f || !this.cur) return;
+    const item = await this.m.addItem(this.cur.id, { kind: 'picture', text: '', ...this.centre(-110, -80) }, await shrink(f));
+    this.select({ type: 'item', id: item.id });
   }
 
-  play(item, button) {
-    const swap = (playing) => button.replaceChildren(kindIcon(playing ? 'pause' : 'play'));
-    if (this.audio && this.playing === item.id && !this.audio.paused) { this.audio.pause(); return; }
-    this.audio?.pause();
-    this.m.mediaUrl(item.media).then((url) => {
-      if (!url) return this.toast('This memo\'s recording is not on this device.');
-      this.audio = new Audio(url);
-      this.playing = item.id;
-      this.audio.onplay = () => swap(true);
-      this.audio.onpause = this.audio.onended = () => swap(false);
-      this.audio.play().catch(() => this.toast('Could not play this memo.'));
-    });
+  async addAudio(file = null, intoId = null) {
+    const f = file || await ui.filePicker('audio/*').pick();
+    if (!f || !this.cur) return;
+    if (f.size > 60_000_000) return this.toast('That file is too big (over 60 MB).');
+    const seconds = await audioDuration(f);
+    if (intoId) { await this.m.addTake(intoId, f, { seconds, name: f.name.replace(/\.[a-z0-9]+$/i, '') }); return; }
+    const room = this.room;
+    const at = room.kind === 'unsorted' ? null : 0;
+    const fields = { kind: 'memo', text: f.name.replace(/\.[a-z0-9]+$/i, ''), seconds, takeName: 'Take 1', ...(at == null ? this.centre(-120, 0) : { at, lane: this.freeLane(0, seconds || 3) }) };
+    const item = await this.m.addItem(this.cur.id, fields, f);
+    this.select({ type: 'item', id: item.id });
   }
 
-  // ---- Small windows ----
-
-  ask({ title, value = '', placeholder = '', ok = 'Save', chips = [] }) {
-    return new Promise((resolve) => {
-      let answer = null;
-      const d = ui.dialog({ title, size: 'box', onClose: () => { d.element.remove(); resolve(answer); } });
-      const input = el('input', { type: 'text', class: 'field', value, placeholder, maxlength: '120', id: 'room-ask-input' });
-      const done = (v) => { answer = v; d.close(); };
-      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(input.value); });
-      d.setContent(
-        chips.length ? el('div', { class: 'room-chips' }, chips.map((c) => el('button', { type: 'button', class: 'btn small', onclick: () => done(c) }, c))) : null,
-        input,
-        el('div', { class: 'row room-ask-buttons' }, el('button', { type: 'button', class: 'btn primary', onclick: () => done(input.value) }, ok)));
-      d.open();
-      setTimeout(() => input.focus(), 30);
-    });
+  async dropFiles(e) {
+    e.preventDefault();
+    for (const f of e.dataTransfer?.files || []) {
+      if (f.type.startsWith('image/')) await this.addPicture(f);
+      else if (f.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|ogg|webm|flac)$/i.test(f.name)) await this.addAudio(f);
+    }
   }
+}
 
-  async rename() {
-    const room = this.m.room(this.current.id);
-    const name = await this.ask({ title: 'Name this song', value: room.title });
-    if (name && name.trim()) this.m.renameRoom(room.id, name);
-  }
-
-  async renameSection(id) {
-    const room = this.m.room(this.current.id);
-    const s = room.sections.find((x) => x.id === id);
-    const name = await this.ask({ title: 'Name this section', value: s?.name || '' });
-    if (name && name.trim()) this.m.renameSection(room.id, id, name);
-  }
-
-  async addSection() {
-    const room = this.m.room(this.current.id);
-    const method = this.m.method(room.method);
-    const name = await this.ask({ title: 'Add a section', placeholder: 'Or type a name', ok: 'Add', chips: method?.suggest || ['Verse', 'Chorus', 'Bridge'] });
-    if (name && name.trim()) this.m.addSection(room.id, name);
-  }
-
-  removeSection(id) {
-    const room = this.m.room(this.current.id);
-    const s = room.sections.find((x) => x.id === id);
-    this.m.removeSection(room.id, id);
-    this.toast(`Removed ${s?.name || 'the section'}. Its material is back in the web.`);
-  }
-
-  removeRoom() {
-    const room = this.m.room(this.current.id);
-    const d = ui.dialog({ title: 'Delete this song?', size: 'box', onClose: () => d.element.remove() });
-    d.setContent(ui.hint(`"${room.title}" and everything in it (${this.m.items(room.id).length} items) will be deleted from this device. If it's shared and you own it, it's deleted for everyone; otherwise you leave it.`),
-      el('div', { class: 'row room-ask-buttons' },
-        el('button', { type: 'button', class: 'btn', onclick: () => d.close() }, 'Keep it'),
-        el('button', { type: 'button', class: 'btn danger', onclick: () => { d.close(); this.close(); this.m.removeRoom(room.id); this.toast(`Deleted "${room.title}".`); } }, 'Delete')));
-    d.open();
-  }
-
-  pickSection(itemId) { return pickSection(this, itemId); }
+// Whether time `now` falls in the stretch that starts at `t` and runs to the next of `all`
+// (or 6 seconds when nothing follows).
+function isNow(t, all, now) {
+  if (now == null || now < t) return false;
+  const next = all.filter((x) => x > t + 1e-6).sort((a, b) => a - b)[0];
+  return now < (next ?? t + 6);
 }

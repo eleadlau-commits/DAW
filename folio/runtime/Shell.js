@@ -46,13 +46,19 @@ export class Shell {
       this.main,
       this.tabs);
     root.replaceChildren(this.frame);
+    // "frame": "workspace" in app.json: a full-width workspace for desktop-first apps. No top bar,
+    // tab bar, view titles or page swipes; each view fills the window and draws its own chrome
+    // (calling openMenu(), openSettings() or openAccount() where it wants them).
+    this.workspace = app.config.frame === 'workspace';
+    this.frame.classList.toggle('workspace', this.workspace);
+    document.documentElement.classList.toggle('folio-workspace', this.workspace);
 
     // Swiping sideways anywhere on the page goes to the next or previous tab, unless the swipe
     // belongs to something there (see ownsSwipe). The page follows the finger a little, and the
     // highlight in the tab bar moves with it; the next tab then slides in from that side.
     this.shown = null; // the view drawn last time, so a change of tab knows which way to slide
     followSwipe(this.main, {
-      accept: (start) => !ownsSwipe(start, this.main) && this.views.length > 1,
+      accept: (start) => !this.workspace && !ownsSwipe(start, this.main) && this.views.length > 1,
       move: (dx) => this.dragPage(dx),
       end: (direction) => this.dropPage(direction),
     });
@@ -205,7 +211,7 @@ export class Shell {
     const views = this.views;
     const current = this.currentView;
 
-    this.tabs.hidden = views.length < 2;
+    this.tabs.hidden = views.length < 2 || this.workspace;
     this.tabBar.render(views, current);
 
     for (const v of views) {
@@ -228,7 +234,7 @@ export class Shell {
     // A new tab slides in from the side it's on: from the right for a tab further along.
     const before = this.shown;
     this.shown = current;
-    if (current && before && before !== current && views.includes(before)) {
+    if (!this.workspace && current && before && before !== current && views.includes(before)) {
       this.slideIn(this.sections.get(current).section, views.indexOf(current) > views.indexOf(before) ? 'next' : 'prev');
     }
 
