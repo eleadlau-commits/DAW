@@ -1,30 +1,33 @@
-// Ripple's mark: an R with a pane of glass standing over its left half. Seen through the pane the
-// letter shifts a little sideways and softens, the way thick glass bends what's behind it.
-// Drawn in the current text colour, so it suits every skin.
+// Ripple's mark and wordmark: one rule, used everywhere.
+//
+//   One pane, one shift. A single upright pane of glass stands over the R. Its width is 0.42 of
+//   the type size (the R's stem and the start of its bowl); it runs a little above the cap height
+//   and below the baseline. Whatever is behind the pane moves right by 0.07 of the type size and
+//   softens. Nothing else is added: no colour, no gradient, no outline.
+//
+// The mark is that R alone; the wordmark is "Ripple" with the same pane on the same R; the
+// descriptor "flowstate" hangs from the pane's left edge in spaced capitals. Because the pane is
+// the same object as the panes on Home and the pin on their side, the logo is the app in little.
+// Built from live type (Instrument Serif and Instrument Sans), so it is crisp at every size and
+// takes the current text colour.
 
-let n = 0;
+import { ui } from 'folio';
 
+const { el } = ui;
+
+// The R behind its pane.
+function glassR() {
+  return el('span', { class: 'rp-gr' }, 'R', el('span', { class: 'rp-gr-pane', 'data-l': 'R' }));
+}
+
+// The mark: the R alone. `size` is the type size in pixels.
 export function logo(size = 40) {
-  const id = `rpl${++n}`;
-  const wrap = document.createElement('span');
-  wrap.className = 'rp-logo';
-  wrap.setAttribute('aria-hidden', 'true');
-  const R = (x, extra = '') => `<text x="${x}" y="50" font-family="Instrument Serif, Georgia, serif" font-size="52" text-anchor="middle" fill="currentColor" ${extra}>R</text>`;
-  wrap.innerHTML = `
-<svg viewBox="0 0 64 64" width="${size}" height="${size}">
-  <defs>
-    <clipPath id="${id}in"><rect x="8" y="6" width="22" height="52" rx="2"/></clipPath>
-    <mask id="${id}out"><rect width="64" height="64" fill="#fff"/><rect x="8" y="6" width="22" height="52" rx="2" fill="#000"/></mask>
-    <linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/>
-    </linearGradient>
-    <filter id="${id}b"><feGaussianBlur stdDeviation=".45"/></filter>
-  </defs>
-  <g mask="url(#${id}out)">${R(33)}</g>
-  <g clip-path="url(#${id}in)" filter="url(#${id}b)" opacity=".78">${R(36.5)}</g>
-  <rect x="8" y="6" width="22" height="52" rx="2" fill="url(#${id}g)" opacity=".5"/>
-  <path d="M8.5 6.5v51" stroke="#fff" stroke-opacity=".9" stroke-width="1"/>
-  <path d="M29.5 6.5v51" stroke="currentColor" stroke-opacity=".18" stroke-width="1"/>
-</svg>`;
-  return wrap;
+  return el('span', { class: 'rp-logo rp-mark', style: `--ts:${size}px`, 'aria-hidden': 'true' }, glassR());
+}
+
+// The wordmark, with the descriptor under it unless `sub` is false.
+export function wordmark({ size = 30, sub = true } = {}) {
+  return el('span', { class: 'rp-logo rp-wordmark', style: `--ts:${size}px`, role: 'img', 'aria-label': sub ? 'Ripple: flowstate' : 'Ripple' },
+    el('span', { class: 'rp-wm-word', 'aria-hidden': 'true' }, glassR(), 'ipple'),
+    sub ? el('span', { class: 'rp-wm-sub', 'aria-hidden': 'true' }, 'flowstate') : null);
 }

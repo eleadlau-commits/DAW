@@ -17,3 +17,15 @@ so the room follows): *Glass cylinder* (dark, panes round a cylinder) and *Close
 and misty: thin frosted panes overlapping close up, the front one opened out; in the room, square
 and quiet the Träumerei way, words floating without cards).
 Saved data: 'front' (the pane last in front), 'skin'.
+
+## Mark and wordmark (logo.js)
+
+One rule: **one pane, one shift.** A single upright pane of glass stands over the R of "Ripple",
+the same object the home screen is made of. Behind the pane the R moves right by 0.07 of the
+type size and softens, which is what glass does to what is behind it. Nothing else is added: no
+colour, no gradient, no outline, only the text colour.
+
+- Pane width 0.42 of the type size, starting 0.05 left of the R; a bright left edge, a faint right one.
+- The mark is the R with its pane; the wordmark is "Ripple" with the same pane; "FLOWSTATE"
+  hangs from the pane's left edge in spaced capitals at 0.21 of the type size.
+- All lengths are in em, so the lockup scales as one piece and works in both skins.

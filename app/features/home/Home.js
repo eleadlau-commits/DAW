@@ -8,7 +8,7 @@
 
 import { Feature, ui, time } from 'folio';
 import { arc, logShare, front, clarity, within } from './cylinder.js';
-import { logo } from './logo.js';
+import { wordmark } from './logo.js';
 
 const { el } = ui;
 const W = 210; // pane width
@@ -68,7 +68,7 @@ export default class Home extends Feature {
     this.root = el('div', { class: 'hm' },
       el('div', { class: 'hm-aura', 'aria-hidden': 'true' }, el('i'), el('i'), el('i')),
       el('header', { class: 'hm-top' },
-        el('div', { class: 'hm-brand' }, logo(40), el('div', {}, el('b', {}, 'Ripple'), el('span', {}, 'flowstate'))),
+        el('div', { class: 'hm-brand' }, wordmark({ size: 34 })),
         el('label', { class: 'hm-find' }, icon('search'), this.search),
         this.skinPick = el('div', { class: 'hm-skins', role: 'group', 'aria-label': 'Look' },
           ...Object.entries(SKINS).map(([k, v]) => el('button', { type: 'button', class: 'hm-skin', 'data-skin': k, title: v.name, 'aria-label': v.name, onclick: () => this.setSkin(k) }, icon(k === 'cylinder' ? 'cyl' : 'panes')))),
@@ -110,6 +110,7 @@ export default class Home extends Feature {
     if (!this.query && !this.m.rooms().length) this.pos = this.panes.length - 1; // nothing yet: face "New song"
     this.dots.replaceChildren(...this.panes.map((p, i) => el('button', { type: 'button', role: 'tab', class: `hm-dot t-${p.type}`, 'aria-label': p.room ? (p.type === 'unsorted' ? 'Unsorted' : p.room.title) : 'New song', onclick: () => this.go(i) })));
     if (!this.panes.length) this.cyl.replaceChildren(el('p', { class: 'hm-none' }, `No song matches "${this.query}".`));
+    this.addGhosts();
     this.turn(true);
   }
 
@@ -193,35 +194,62 @@ export default class Home extends Feature {
     this.drawInfo(this.panes[f]);
   }
 
-  // Close panes: the front pane opened out flat; the rest stand nearly edge on, overlapping,
-  // a few pixels apart, like a stack of glass seen from very close.
+  // Close panes: an archive of glass records seen from very close. Every pane stands full height,
+  // nearly edge on, a few pixels behind the next, so they overlap like sleeves in a crate; the one
+  // in front is pulled forward and turned to face you. Empty sleeves fill the crate past both ends.
   turnPanes(instant) {
     const n = this.panes.length;
     const W = this.scene.clientWidth || 1000;
-    const open = Math.min(360, W * 0.34); // how far the neighbours stand off the front pane
-    const gap = Math.max(26, Math.min(48, W / 34)); // between panes further out
+    const PW = this.parts?.[0]?.offsetWidth || 400;
+    const EDGE = 81; // how far a pane in the crate is turned from facing you
+    const half = PW / 2;
+    const open = half + half * Math.cos((EDGE * Math.PI) / 180) + 22; // clear of the front pane
+    const gap = Math.max(16, Math.min(26, W / 60)); // between panes in the crate
     this.cyl.classList.toggle('instant', instant || !!this.dragging);
     this.cyl.style.transform = 'none';
     const f = front(this.pos, n);
-    this.parts?.forEach((node, i) => {
-      const d = i - this.pos;
+    const place = (node, d) => {
       const a = Math.max(-1, Math.min(1, d));
       const x = a * open + (d - a) * gap;
-      const turnY = -a * 64;
-      const z = -Math.abs(a) * 160 - (Math.abs(d) - Math.abs(a)) * 6;
+      const turnY = -a * EDGE;
+      const z = -Math.abs(a) * 60 - (Math.abs(d) - Math.abs(a)) * 1.5;
       node.style.transform = `translateX(${x}px) translateZ(${z}px) rotateY(${turnY}deg)`;
       node.style.zIndex = String(1000 - Math.round(Math.abs(d) * 10));
-      node.style.setProperty('--clear', clarity(d * 0.55).toFixed(3));
+      return x;
+    };
+    this.parts?.forEach((node, i) => {
+      const d = i - this.pos;
+      const x = place(node, d);
+      node.style.setProperty('--clear', clarity(d * 0.35).toFixed(3));
       node.classList.toggle('front', i === f);
       node.style.pointerEvents = Math.abs(x) > W / 2 + 40 ? 'none' : '';
       node.setAttribute('aria-hidden', String(i !== f));
     });
+    for (const g of this.ghosts || []) {
+      const d = g.i - this.pos;
+      place(g.node, d);
+      g.node.style.opacity = String(Math.max(0, 0.55 - Math.abs(g.i < 0 ? g.i : g.i - (n - 1)) * 0.035));
+    }
     [...this.dots.children].forEach((d, i) => d.classList.toggle('on', i === f));
     this.drawInfo(this.panes[f]);
   }
 
+  // Empty sleeves past both ends of the crate (Close panes only).
+  addGhosts() {
+    this.ghosts = [];
+    if (this.skin !== 'panes' || !this.panes?.length) return;
+    const n = this.panes.length;
+    for (let k = 1; k <= 16; k++) {
+      for (const i of [-k, n - 1 + k]) {
+        const node = el('div', { class: 'hm-pane hm-ghost', 'aria-hidden': 'true' }, el('div', { class: 'hm-glass' }));
+        this.ghosts.push({ node, i });
+        this.cyl.append(node);
+      }
+    }
+  }
+
   // How far a drag moves the turn by one pane.
-  unit() { return this.skin === 'panes' ? 70 : W * 0.9; }
+  unit() { return this.skin === 'panes' ? 90 : W * 0.9; }
 
   setSkin(k) {
     if (!SKINS[k] || k === this.skin) return;
