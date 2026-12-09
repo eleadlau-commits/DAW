@@ -24,7 +24,7 @@ const WORD_W = 3322;                       // width of the letters, font units (
 
 // The wordmark. `size` is the height of the letters' em in pixels; `sub` adds "Flowstate".
 export function wordmark({ size = 30, sub = true } = {}) {
-  const u = ++uid, h = sub ? 1480 : 1180;
+  const u = ++uid, h = sub ? 1500 : 1450;
   const svg = `<svg class="rp-wm" viewBox="-40 -1000 ${WORD_W + 80} ${h}" role="img" aria-label="${sub ? 'Ripple: flowstate' : 'Ripple'}" style="overflow:visible;stroke:none;width:auto;height:${(size * h) / 1000}px">
 <defs><clipPath id="rpo${u}"><path d="M-40 -1000H${WORD_W + 40}V400H380V-1000Z"/></clipPath><clipPath id="rpp${u}"><rect x="20" y="-1000" width="360" height="1060"/></clipPath>
 <filter id="rpb${u}"><feGaussianBlur stdDeviation="4"/></filter></defs>
@@ -33,7 +33,7 @@ export function wordmark({ size = 30, sub = true } = {}) {
 <rect x="20" y="-1000" width="360" height="1060" fill="currentColor" fill-opacity=".035"/>
 <rect x="20" y="-1000" width="16" height="1060" fill="currentColor" fill-opacity=".6"/>
 <rect x="364" y="-1000" width="12" height="1060" fill="currentColor" fill-opacity=".14"/>
-${sub ? `<text transform="translate(20 405) scale(1 .72)" font-family="Instrument Serif, serif" font-style="italic" font-size="320" textLength="${WORD_W / 2 - 20}" lengthAdjust="spacing" fill="currentColor" fill-opacity=".72">Flowstate</text>` : ''}</svg>`;
+${sub ? `<text transform="translate(20 423) scale(1 .72)" font-family="Instrument Serif, serif" font-style="italic" font-size="410" textLength="1675" lengthAdjust="spacing" fill="currentColor" fill-opacity=".72">Flowstate</text>` : ''}</svg>`;
   return html(svg);
 }
 
@@ -51,13 +51,13 @@ export function logo(size = 40, { sub = false } = {}) {
   const [g0, gb, gt] = BARS[0];
   const py = -(gt + PAD), ph = gt - gb + 2 * PAD;
   const bars = BARS.slice(1).map(([x, b, t]) => `M${x} ${-b}V${-t}H${x + BAR_W}V${-b}Z`).join('');
-  const extra = sub ? 330 : 0;
+  const extra = sub ? 250 : 0;
   const svg = `<svg class="rp-mk" viewBox="-60 ${top} ${w} ${h + extra}" aria-hidden="true" style="overflow:visible;stroke:none;width:auto;height:${(size * (h + extra)) / h}px">
 <defs><clipPath id="rpm${u}"><rect x="-40" y="${py}" width="230" height="${ph}"/></clipPath><filter id="rpn${u}"><feGaussianBlur stdDeviation="3"/></filter></defs>
 <g fill="currentColor"><path d="${bars}"/><g clip-path="url(#rpm${u})"><rect x="70" y="${-gt}" width="${BAR_W}" height="${gt - gb}" opacity=".72" filter="url(#rpn${u})"/></g></g>
 <rect x="-40" y="${py}" width="230" height="${ph}" fill="currentColor" fill-opacity=".035"/>
 <rect x="-40" y="${py}" width="14" height="${ph}" fill="currentColor" fill-opacity=".6"/>
 <rect x="176" y="${py}" width="10" height="${ph}" fill="currentColor" fill-opacity=".14"/>
-${sub ? `<text transform="translate(-60 ${bottom + 250}) scale(1 .72)" font-family="Instrument Serif, serif" font-style="italic" font-size="300" textLength="${w}" lengthAdjust="spacing" fill="currentColor" fill-opacity=".72">Flowstate</text>` : ''}</svg>`;
+${sub ? `<text transform="translate(-60 ${bottom + 199}) scale(1 .72)" font-family="Instrument Serif, serif" font-style="italic" font-size="280" textLength="${w}" lengthAdjust="spacing" fill="currentColor" fill-opacity=".72">Flowstate</text>` : ''}</svg>`;
   return html(svg);
 }
