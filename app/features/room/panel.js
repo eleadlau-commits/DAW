@@ -19,7 +19,14 @@ const ago = (t) => {
 
 const btn = (label, onclick, { ic, cls = '', title } = {}) => el('button', { type: 'button', class: `pn-btn ${cls}`, title: title || null, onclick }, ic ? icon(ic) : null, label ? el('span', {}, label) : null);
 const iconBtn = (ic, title, onclick, cls = '') => el('button', { type: 'button', class: `pn-ib ${cls}`, title, 'aria-label': title, onclick }, icon(ic));
-const section = (title, ...kids) => el('section', { class: 'pn-sec' }, title ? el('h3', {}, title) : null, ...kids);
+// Sections fold like an editor's property groups; which ones are folded is remembered per title.
+let FOLDED = new Set(); let REFOLD = () => {};
+const section = (title, ...kids) => {
+  const folded = title && FOLDED.has(title);
+  return el('section', { class: `pn-sec${folded ? ' folded' : ''}` },
+    title ? el('h3', {}, el('button', { type: 'button', class: 'pn-fold', 'aria-expanded': String(!folded), onclick: () => { if (FOLDED.has(title)) FOLDED.delete(title); else FOLDED.add(title); REFOLD(); } }, el('i', { class: 'pn-chev' }), title)) : null,
+    folded ? null : kids);
+};
 const row = (...kids) => el('div', { class: 'pn-row' }, ...kids);
 const field = (label, input) => el('label', { class: 'pn-field' }, el('span', {}, label), input);
 
@@ -42,10 +49,18 @@ export function renderPanel(R, node) {
   else if (marker) { ({ head, body } = markerPanel(R, marker)); target = `marker:${marker.id}`; }
   else { ({ head, body } = songPanel(R, room)); target = 'room'; }
 
-  const inner = el('div', { class: 'pn-scroll' }, ...body, commentsPanel(R, target, item));
+  FOLDED = R.folded; REFOLD = () => { R.saveFolded(); renderPanel(R, node); };
+  // Tabs, as in an editor's docked panel: the selection's properties, its comments, and every
+  // item in the room as a list (click one to select it).
+  const tab = R.panelTab || 'props';
+  const nComments = m.commentsOn(room.id, target).length;
+  const tabs = el('div', { class: 'pn-tabs', role: 'tablist' }, [['props', 'Properties'], ['comments', nComments ? `Comments ${nComments}` : 'Comments'], ['layers', 'Items']].map(([k, label]) =>
+    el('button', { type: 'button', role: 'tab', class: `pn-tab${tab === k ? ' on' : ''}`, 'aria-selected': String(tab === k), onclick: () => { R.panelTab = k; renderPanel(R, node); } }, label)));
+  const content = tab === 'comments' ? [commentsPanel(R, target, item)] : tab === 'layers' ? [itemsList(R)] : body;
+  const inner = el('div', { class: 'pn-scroll' }, ...content);
   node.replaceChildren(
     el('header', { class: 'pn-head' }, head, iconBtn('close', 'Hide the panel (P)', () => R.togglePanel(), 'pn-hide')),
-    inner);
+    tabs, inner);
   inner.scrollTop = scroll;
   if (focusAt >= 0) {
     const f = fields()[focusAt];
@@ -408,4 +423,23 @@ export function parseTime(text, allowZero = false) {
   if (v == null || !Number.isFinite(v)) return null;
   if (!allowZero && v <= 0) return null;
   return v;
+}
+
+// ---- Items: every item in the room, newest first, as an editor's layers list ----
+
+function itemsList(R) {
+  const m = R.m;
+  const room = R.room;
+  const fates = m.fates(room.id);
+  const names = { memo: 'Recording', lyrics: 'Lyrics', words: 'Note', picture: 'Picture' };
+  const items = m.items(room.id).slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  if (!items.length) return section(null, el('p', { class: 'pn-note' }, 'Nothing here yet. Record, or add lyrics, a note or a picture from the tool rail.'));
+  const sel = R.cur.sel;
+  return el('div', { class: 'pn-items' }, items.map((it) => {
+    const fate = fates.get(it.id)?.fate || 'loose';
+    const label = (it.text || '').split('\n')[0].trim() || names[it.kind];
+    return el('button', { type: 'button', class: `pn-itemrow k-${it.kind}${sel?.type === 'item' && sel.id === it.id ? ' on' : ''}${it.binned ? ' binned' : ''}`,
+      title: `${names[it.kind]}: ${label}`, onclick: () => { R.select({ type: 'item', id: it.id }); R.reveal?.(it.id); } },
+    icon(it.kind), el('span', {}, label), el('i', { class: `pn-fdot f-${fate}`, title: fate }));
+  }));
 }

@@ -25,6 +25,8 @@ export default class Room extends Feature {
     this.player = this.use('player');
     this.views = this.storage.get('view', {});
     this.panelOpen = this.storage.get('panel', true);
+    this.folded = new Set(this.storage.get('folded', []));
+    this.panelTab = 'props';
     this.defineSlot('room.tools', 'A button in an open room\'s top bar: { id, label, icon, order, onClick(roomId) }.');
     const self = this;
     this.provide('room', {
@@ -100,20 +102,27 @@ export default class Room extends Feature {
     this.undoBtn = b('undo', 'Undo (Ctrl+Z)', () => this.m.undo(id));
     this.redoBtn = b('redo', 'Redo (Ctrl+Shift+Z)', () => this.m.redo(id));
     this.zoomEl = el('button', { type: 'button', class: 'rp-zoom', title: 'Fit everything (0)', onclick: () => this.fit() }, '100%');
-    const add = (kind, label, fn, cls = '') => el('button', { type: 'button', class: `rp-add k-${kind} ${cls}`, title: label, onclick: fn }, icon(kind), el('span', {}, label));
+    // Laid out like a desktop editor: a tool rail on the left (tools, then things to add), an options
+    // bar along the top that changes with the selection, and a docked panel on the right with tabs.
+    const add = (kind, label, fn, cls = '') => el('button', { type: 'button', class: `rp-tb rp-add k-${kind} ${cls}`, title: label, 'aria-label': label, onclick: fn }, icon(kind));
     const extra = this.slot('room.tools').map((t) => b(t.icon || 'more', t.label, () => t.onClick(id)));
 
-    this.left = el('nav', { class: 'rp-left', 'aria-label': 'Song' });
+    this.railFoot = el('div', { class: 'rp-rail-foot' });
+    this.left = el('nav', { class: 'rp-left', 'aria-label': 'Tools' },
+      el('button', { type: 'button', class: 'rp-home', title: 'Back to all songs (Esc)', 'aria-label': 'Back to all songs', onclick: () => this.close() }, icon('back')),
+      el('div', { class: 'rp-rail-group' }, ...Object.values(this.tools)),
+      el('div', { class: 'rp-rail-group' },
+        add('memo', 'Record a take', () => this.record(), 'rp-rec'),
+        add('lyrics', 'Add lyrics', () => this.addText('lyrics')),
+        add('words', 'Add a note', () => this.addText('words')),
+        add('picture', 'Add a picture', () => this.addPicture()),
+        add('audio', 'Add an audio file', () => this.addAudio())),
+      this.railFoot);
+    this.options = el('div', { class: 'rp-group rp-options' });
     this.top = el('header', { class: 'rp-top' },
       el('div', { class: 'rp-group rp-transport' }, this.playBtn, this.timeEl),
       el('div', { class: 'rp-group rp-name' }, this.titleEl),
-      el('div', { class: 'rp-group rp-tools' }, ...Object.values(this.tools)),
-      el('div', { class: 'rp-group rp-adds' },
-        add('memo', 'Record', () => this.record(), 'rp-rec'),
-        add('lyrics', 'Lyrics', () => this.addText('lyrics')),
-        add('words', 'Note', () => this.addText('words')),
-        add('picture', 'Picture', () => this.addPicture()),
-        add('audio', 'Audio file', () => this.addAudio())),
+      this.options,
       el('div', { class: 'rp-group rp-hist' }, this.undoBtn, this.redoBtn, b('minus', 'Zoom out (−)', () => this.canvas.zoomBy(1 / 1.25)), this.zoomEl, b('plus', 'Zoom in (+)', () => this.canvas.zoomBy(1.25))),
       el('div', { class: 'rp-group rp-more' }, ...extra, b('panel', 'Show or hide the panel (P)', () => this.togglePanel(), 'rp-ptoggle')));
 
@@ -184,14 +193,39 @@ export default class Room extends Feature {
   }
 
   drawLeft(room) {
-    const tags = room.tags.map((t) => el('span', { class: 'rp-ltag', style: `--tc:${t.color}`, title: t.name }, el('i'), el('b', {}, t.name)));
     const p = this.m.progress(room.id);
-    this.left.replaceChildren(
-      el('button', { type: 'button', class: 'rp-home', title: 'Back to all songs (Esc)', 'aria-label': 'Back to all songs', onclick: () => this.close() }, icon('back')),
-      el('div', { class: 'rp-lname' }, room.title),
-      el('div', { class: 'rp-ltags' }, tags),
+    this.railFoot.replaceChildren(
       el('div', { class: 'rp-lfate', title: `${p.fates.song} in the song · ${p.fates.feeding} feeding it · ${p.fates.loose} undecided · ${p.fates.bin} in the bin` },
         ...['song', 'feeding', 'loose', 'bin'].map((f) => el('i', { class: `f-${f}`, style: `flex:${p.fates[f] || 0}` }))));
+    this.drawOptions(room);
+  }
+
+  // The options bar: what is selected, and the few things you do to it most.
+  drawOptions(room = this.room) {
+    if (!this.options || !room) return;
+    const sel = this.cur?.sel;
+    const b = (name, label, fn) => el('button', { type: 'button', class: 'rp-ob', title: label, onclick: fn }, icon(name), el('span', {}, label.replace(/ \(.*\)$/, '')));
+    const names = { memo: 'Recording', lyrics: 'Lyrics', words: 'Note', picture: 'Picture' };
+    let kind; let angle = null; const acts = [];
+    if (sel?.type === 'item') {
+      const it = this.m.item(sel.id);
+      if (!it) { this.options.replaceChildren(); return; }
+      kind = names[it.kind];
+      angle = this.cur.parts.get(it.id)?.pos?.angle ?? it.angle ?? 0;
+      acts.push(b('rotate', 'Rotate (R)', () => this.setTool('rotate')));
+      if (angle) acts.push(b('fit', 'Level', () => this.m.updateItem(it.id, { angle: 0 })));
+      acts.push(b('trash', 'Delete (Del)', () => this.removeSelected()));
+    } else if (sel?.type === 'marker') {
+      kind = 'Section';
+      acts.push(b('trash', 'Delete (Del)', () => this.removeSelected()));
+    } else if (room.kind !== 'unsorted') {
+      kind = sel?.type === 'ruler' ? 'Time scale' : 'Song';
+      angle = room.ruler.angle;
+      acts.push(b('rotate', 'Rotate (R)', () => { this.select({ type: 'ruler' }); this.setTool('rotate'); }));
+      acts.push(b('fit', 'Fit (0)', () => this.fit()));
+    } else kind = 'Unsorted';
+    this.options.replaceChildren(el('span', { class: 'rp-okind' }, kind),
+      angle != null ? el('span', { class: 'rp-oangle', title: 'Angle' }, `${Math.round(angle * 10) / 10}°`) : null, ...acts);
   }
 
   // Positions everything from the data (and any drag in progress), creating and removing parts.
@@ -308,6 +342,8 @@ export default class Room extends Feature {
     for (const [id, node] of c.fields) if (!keep.has(id)) { node.remove(); c.fields.delete(id); }
   }
 
+  saveFolded() { this.storage.set('folded', [...this.folded]); }
+
   drawPanel() {
     if (!this.cur) return;
     renderPanel(this, this.panel);
@@ -365,6 +401,7 @@ export default class Room extends Feature {
     this.rotate?.follow(sel);
     this.layout();
     this.drawPanel();
+    this.drawOptions();
   }
 
   setTool(tool) {
