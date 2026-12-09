@@ -1,8 +1,15 @@
 {
   "name": "Room files",
-  "description": "Saves a song's whole room (recordings and pictures included) as one .ripple file, and opens such a file: a way to share a song or keep a copy without any account.",
+  "description": "Saves songs, an album, a collection or everything as one .ripple file with two layers (the writing, and the finished music for listening), as a full workspace or a listening copy, and opens such files (older .ripple and .briktion files too): a way to share or keep a copy without any account.",
   "version": "0.1.0",
   "main": "RoomFile.js",
-  "requires": ["material"],
-  "uses": ["room"]
+  "requires": [
+    "material"
+  ],
+  "uses": [
+    "room"
+  ],
+  "styles": [
+    "style.css"
+  ]
 }

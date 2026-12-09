@@ -3,6 +3,11 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
+  { v: '0.17.0', date: '2026-12-09', notes: [
+    'Collections: a much thicker, darker block holding albums, its depth striped with the albums\' edges. It opens into its albums and folds back into one block like an album does. In Edit, put an album in a collection or start a new one; rename, move or unmake a collection.',
+    'Library (beside Edit): the plain folder tree of collections, albums and songs, in the glass and plate look. Click anything to go straight to it (its album and collection open on the way); drag a song onto an album or an album onto a collection to move it.',
+    'New .ripple files: one file with two layers inside, the writing (every take, lyric, note, picture and comment) and the listening (the finished drafts, in order, with covers). Save a song, an album, a collection or everything as a full workspace or a small listening copy. Audio and pictures are stored as themselves (mp3, wav, png...), not as text. Older .ripple and .briktion files still open.',
+    'Fixed: with many songs, panes could cover the buttons in Home\'s top bar.'] },
   { v: '0.16.0', date: '2026-12-09', notes: [
     'Albums: a solid, dark plate on Home with a cover picture (PNG, JPEG or WebP), standing taller than the glass panes. Its songs stand right after it; click the plate twice (or Enter) to fold them into the one plate, and again to open it.',
     'In Edit, put a song in an album or start a new one from the song\'s album menu; on the plate, rename it, choose its cover, move the whole album along the row, or unmake it (the songs stay).',
