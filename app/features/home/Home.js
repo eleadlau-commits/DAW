@@ -11,7 +11,8 @@
 // few lyric lines, its room's canvas in miniature, and the song's colours.
 //
 // Saved data: 'front' → the id of the pane last in the middle; 'density' → how close the panes
-// stand (0 to 1).
+// stand (0 to 1); 'order' → the song ids in the order chosen in Edit (songs not in it follow, in
+// the order they were made).
 
 import { Feature, ui, time } from 'folio';
 import { CHANGES } from './changes.js';
@@ -63,7 +64,8 @@ export default class Home extends Feature {
 
   mount(container) {
     this.search = el('input', { type: 'search', class: 'hm-search', placeholder: 'Search songs and lyrics', 'aria-label': 'Search songs and lyrics',
-      oninput: (e) => { this.query = e.target.value.trim().toLowerCase(); this.pulled = null; this.draw(); this.jump(0); } });
+      oninput: (e) => { this.query = e.target.value.trim().toLowerCase(); this.pulled = null; if (this.editing) this.edit(false); this.draw(); this.jump(0); } });
+    this.editBtn = el('button', { type: 'button', class: 'hm-edit', title: 'Edit Home: reorder, rename or delete songs', 'aria-pressed': 'false', onclick: () => this.edit(!this.editing) }, 'Edit');
     this.row = el('div', { class: 'hm-row' });
     this.scene = el('div', { class: 'hm-scene', 'data-own-swipe': '' }, this.floorSvg(), this.row);
     this.info = el('div', { class: 'hm-info', 'aria-live': 'polite' });
@@ -75,6 +77,7 @@ export default class Home extends Feature {
           el('button', { type: 'button', class: 'hm-ib', title: 'Menu: settings, room files, about', 'aria-label': 'Menu', onclick: () => this.app.shell.openMenu() }, icon('menu')),
           el('button', { type: 'button', class: 'hm-ib', title: 'Account', 'aria-label': 'Account', onclick: () => this.app.shell.openAccount?.() }, icon('account'))),
         el('label', { class: 'hm-find' }, icon('search'), this.search),
+        this.editBtn,
         el('div', { class: 'hm-brand' }, wordmark({ size: 38 }),
           el('button', { type: 'button', class: 'hm-ver', title: 'What\'s new', onclick: () => this.whatsNew() }, `v${this.app.config.version}`))),
       this.scene, nav(-1, 'Previous song (←)'), nav(1, 'Next song (→)'), this.info, this.scrollBar());
@@ -154,12 +157,84 @@ export default class Home extends Feature {
   // row stays put while you work, and a new song stands at the right end), then Add a song.
   list() {
     const q = this.query;
-    const songs = this.m.rooms().slice().sort((a, b) => (a.created || 0) - (b.created || 0)).filter((r) => !q || r.title.toLowerCase().includes(q) || this.m.items(r.id).some((i) => (i.text || '').toLowerCase().includes(q)));
+    const songs = this.songOrder().filter((r) => !q || r.title.toLowerCase().includes(q) || this.m.items(r.id).some((i) => (i.text || '').toLowerCase().includes(q)));
     const out = [];
     if (!q) out.push({ type: 'unsorted', room: this.m.unsorted() });
     for (const r of songs) out.push({ type: 'song', room: r });
     if (!q) out.push({ type: 'new' });
     return out;
+  }
+
+  // The songs in Home's order: as arranged in Edit, then any others in the order they were made.
+  songOrder() {
+    const order = this.storage.get('order', []);
+    const at = new Map(order.map((id, i) => [id, i]));
+    return this.m.rooms().slice().sort((a, b) => {
+      const ia = at.has(a.id) ? at.get(a.id) : Infinity; const ib = at.has(b.id) ? at.get(b.id) : Infinity;
+      return ia !== ib ? ia - ib : (a.created || 0) - (b.created || 0);
+    });
+  }
+
+  // ---- Editing Home ----
+
+  edit(on) {
+    this.editing = on;
+    if (on && this.pulled != null) this.pull(null, false);
+    if (on && this.query) { this.search.value = ''; this.query = ''; this.draw(); }
+    this.root.classList.toggle('editing', on);
+    this.editBtn.textContent = on ? 'Done' : 'Edit';
+    this.editBtn.setAttribute('aria-pressed', String(on));
+    this.infoKey = null;
+    this.drawInfo();
+  }
+
+  // Moves the song in front one place left or right; it stays in front.
+  moveSong(dir) {
+    const i = nearest(this.target, this.panes.length);
+    const p = this.panes[i];
+    if (p?.type !== 'song') return;
+    const ids = this.songOrder().map((r) => r.id);
+    const k = ids.indexOf(p.room.id);
+    const j = k + dir;
+    if (k < 0 || j < 0 || j >= ids.length) return;
+    [ids[k], ids[j]] = [ids[j], ids[k]];
+    this.storage.set('order', ids);
+    this.draw();
+    this.infoKey = null;
+    this.drawInfo();
+  }
+
+  confirmDelete(room) {
+    const d = ui.dialog({ title: 'Delete this song?', size: 'box', className: 'hm-confirm', onClose: () => d.element.remove() });
+    d.setContent(el('div', { class: 'hm-confirm-body' },
+      el('p', {}, `"${room.title}" and everything in it will be deleted on this device${room.shared ? ' and for everyone it is shared with' : ''}. This can't be undone.`),
+      el('div', { class: 'hm-confirm-row' },
+        el('button', { type: 'button', class: 'btn', onclick: () => d.close() }, 'Cancel'),
+        el('button', { type: 'button', class: 'btn danger', onclick: () => { d.close(); this.m.removeRoom(room.id); this.toast(`"${room.title}" deleted.`); this.infoKey = null; this.drawInfo(); } }, 'Delete'))));
+    d.open();
+  }
+
+  // In Edit, the line under the row holds the front song's controls.
+  editBar(p, i) {
+    if (p?.type !== 'song') {
+      return el('div', { class: 'hm-info-line hm-editbar' },
+        el('span', {}, p?.type === 'new' ? 'Add a song always stays at the right end.' : 'Unsorted always stays first.'),
+        el('small', {}, 'Go to a song to move, rename or delete it'));
+    }
+    const room = p.room;
+    const songs = this.panes.filter((x) => x.type === 'song');
+    const k = songs.indexOf(p);
+    const b = (label, cls, fn, opts = {}) => el('button', { type: 'button', class: `hm-eb ${cls}`, onclick: fn, ...opts }, label);
+    const name = el('input', { class: 'hm-ename', value: room.title, maxlength: '120', 'aria-label': 'Song name',
+      onchange: (e) => { const t = e.target.value.trim(); if (t && t !== room.title) this.m.renameRoom(room.id, t); else e.target.value = room.title; },
+      onkeydown: (e) => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') e.target.value = room.title; e.target.blur(); e.stopPropagation(); } } });
+    return el('div', { class: 'hm-info-line hm-editbar' },
+      el('div', { class: 'hm-erow' },
+        b('‹ Move left', 'move', () => this.moveSong(-1), { disabled: k <= 0, title: 'Move left (Alt+←)' }),
+        name,
+        b('Move right ›', 'move', () => this.moveSong(1), { disabled: k >= songs.length - 1, title: 'Move right (Alt+→)' }),
+        b('Delete', 'del', () => this.confirmDelete(room), { title: 'Delete this song' })),
+      el('small', {}, `Song ${k + 1} of ${songs.length}`));
   }
 
   draw() {
@@ -274,9 +349,14 @@ export default class Home extends Feature {
   drawInfo() {
     const i = this.pulled ?? nearest(this.target, this.panes?.length || 0);
     const p = this.panes?.[i];
-    const k = p ? `${this.key_(p)}:${this.pulled === i}` : '';
+    const k = p ? `${this.key_(p)}:${this.pulled === i}:${this.editing ? 'e' : ''}` : '';
     if (k === this.infoKey) return;
     this.infoKey = k;
+    if (this.editing) {
+      for (const old of [...this.info.children]) old.remove();
+      this.info.append(this.editBar(p, i));
+      return;
+    }
     let parts = [];
     if (p?.type === 'new') parts = [el('b', {}, 'Add a song'), el('span', {}, 'Click the last pane, or press Enter')];
     else if (p?.type === 'unsorted') { const n = this.m.items(p.room.id).length; parts = [el('b', {}, 'Unsorted'), el('span', {}, `${n} loose idea${n === 1 ? '' : 's'}`)]; }
@@ -393,6 +473,7 @@ export default class Home extends Feature {
   jump(i) { this.target = this.pos = nearest(i, this.panes?.length || 0); this.vel = 0; this.kick(); }
 
   pull(i, move = true) {
+    if (this.editing && i != null) return this.go(i); // in Edit, a pane is only brought to the front
     if (this.pulled != null) this.parts[this.pulled]?.classList.remove('pulled');
     this.pulled = i;
     if (i != null) { this.parts[i]?.classList.add('pulled'); if (move) this.go(i); }
@@ -445,6 +526,7 @@ export default class Home extends Feature {
         if (ev.type !== 'pointerup') return;
         if (!pane) { if (this.pulled != null) this.pull(null); return; }
         const i = Number(pane.dataset.i);
+        if (this.editing) { this.go(i); return; }
         if (this.panes[i]?.type === 'new') { this.go(i); this.create(); return; }
         if (i === this.pulled) this.openPane(i); else this.pull(i);
       };
@@ -478,6 +560,8 @@ export default class Home extends Feature {
     const n = this.panes?.length || 0;
     const f = this.pulled ?? nearest(this.target, n);
     const step = (dir) => this.step(dir);
+    if (this.editing && e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); this.moveSong(e.key === 'ArrowLeft' ? -1 : 1); return; }
+    if (this.editing && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); this.edit(false); return; }
     if (e.key === 'Escape' && this.pulled != null) this.pull(null);
     else if (e.key === 'Enter') { if (this.panes[f]?.type === 'new') this.create(); else if (this.pulled === f) this.openPane(f); else this.pull(f); }
     else if (e.key === 'ArrowRight') step(1);

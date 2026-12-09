@@ -2,7 +2,7 @@
   "id": "briktion",
   "name": "Ripple",
   "description": "Ripple: flowstate. A songwriting workspace: every song a room for recordings, takes, lyrics and pictures around its own timeline.",
-  "version": "0.14.2",
+  "version": "0.15.0",
   "lang": "en",
   "theme": {
     "accent": "#46d1e0",
