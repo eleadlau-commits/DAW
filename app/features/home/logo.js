@@ -36,6 +36,12 @@ export const WAVES = {
 };
 const STEM_X = .0699, STEM_W = .1242, P_DESC = -.181, DOT_GAP = .087, DOT_H = .11;
 
+// Archivo's p has a small notch where the stem meets the bowl (a V cut at the top where the stem
+// meets the curve). It reads as a gap, so it is filled: the stem runs cleanly into the curve. Font units,
+// y up (1000 per em), drawn as one SVG that sits on the baseline at the letter's start.
+const P_FILL = '<svg class="rp-pfill" viewBox="0 -1000 1000 1000" aria-hidden="true"><path d="M150 -527 L171 -527 L380 -541 L380 -520 Q320 -526 271 -506 Q222 -486 189 -440 L150 -440 Z"/></svg>';
+const pFill = () => { const s = el('span', { class: 'rp-pfill-w' }); s.innerHTML = P_FILL; return s; };
+
 const bar = (x, lo, hi, w = STEM_W) =>
   el('span', { class: 'rp-bar', style: `left:${x}em;width:${w}em;bottom:${lo}em;height:${(hi - lo).toFixed(3)}em` });
 
@@ -43,7 +49,7 @@ const bar = (x, lo, hi, w = STEM_W) =>
 function stroke(ch, spec) {
   if (ch === 'p') {
     return el('span', { class: 'rp-st' }, el('span', { class: 'rp-an' },
-      spec < P_DESC ? bar(STEM_X, spec, P_DESC + .03) : null), ch);
+      spec < P_DESC ? bar(STEM_X, spec, P_DESC + .03) : null, pFill()), ch);
   }
   const [lo, hi] = spec;
   const parts = [bar(STEM_X, lo, hi)];
@@ -70,36 +76,30 @@ export function waveMark({ size = 40, bars = BARS, pane = true } = {}) {
       pane && i === 0 ? el('span', { class: 'rp-wv-pane' }, el('span', { class: 'rp-wv-s', style: `height:${h}em` })) : null)));
 }
 
-// The five bars are the five letters of "ipple" (the pane stands over the R). `expandMark` is one
-// lockup driven by a single number, --t: at 0 it is the bar mark; at 1 it is the wordmark. Each bar
-// becomes its letter's stroke (i, p, p, l keep their bar, which grows into the stem; the e's bar fades
-// into the e), the R opens out under the pane, and "flowstate" arrives last. Set `t` for a still
-// frame, or toggle the `open` class (click) for the animation.
+// The five bars are the five upright strokes of "Ripple": the R's stem (under the pane), the i, the
+// two p's and the l. `expandMark` is one lockup driven by a single number, --t: at 0 it is the bar
+// mark; at 1 it is the wordmark. The R's stem stays behind the pane (it softens into the R), each
+// other bar grows into its letter's stem, and the e, which has no upright, fades in at the end,
+// then "flowstate". Set `t` for a still frame, or toggle the `open` class (click) to animate.
 const mix = (a, b) => `calc(${a}em + ${(b - a).toFixed(4)}em * var(--t))`;
 const ADV = { R: .845, i: .264, p: .674, l: .264, e: .673 };
 const BAR_W = .1, BAR_GAP = .08, MID = .27;                       // collapsed bar width, gap, and centre line above the baseline
-// [bottom, top] of each letter's stem in the open wordmark.
-const OPEN = { i: [0, .527], p: [P_DESC, .527], l: [0, .724], e: [MID - .13, MID + .13] };
-function exBar(ch, h) {
+const OPEN = { i: [0, .527], p: [P_DESC, .527], l: [0, .724] };   // each stem's [bottom, top] in the wordmark
+function exSlot(ch, h) {
   const [lo, hi] = OPEN[ch];
-  const fade = ch === 'e' ? 'opacity:calc(1 - var(--t) * 2.2);' : '';
-  return el('span', { class: 'rp-bar', style: `left:${mix(0, STEM_X)};width:${mix(BAR_W, STEM_W)};bottom:${mix(MID - h / 2, lo)};height:${mix(h, hi - lo)};${fade}` });
-}
-function exSlot(ch, h, bar = true) {
-  const solid = ch !== 'e';
   return el('span', { class: 'rp-ex-slot', style: `width:${mix(BAR_W + BAR_GAP, ADV[ch] - .012)}` },
-    el('span', { class: 'rp-an' }, exBar(ch, h)),
+    el('span', { class: 'rp-an' },
+      el('span', { class: 'rp-bar', style: `left:${mix(0, STEM_X)};width:${mix(BAR_W, STEM_W)};bottom:${mix(MID - h / 2, lo)};height:${mix(h, hi - lo)}` }),
+      ch === 'p' ? pFill() : null),
     el('span', { class: 'rp-ex-gh' }, ch));
 }
 export function expandMark({ size = 70, t = 0, open = false, sub = true, bars = BARS, toggle = false } = {}) {
-  const [hi, ...rest] = bars;
-  const R = el('span', { class: 'rp-gr rp-ex-r', style: `width:${mix(0, ADV.R)}` }, 'R', el('span', { class: 'rp-gr-pane rp-ex-pane', 'data-l': 'R' },
-    el('span', { class: 'rp-ex-ghost', style: `top:${(.12 + .829 - MID - hi / 2).toFixed(3)}em;height:${hi}em` })));
-  const iBar = el('span', { class: 'rp-an' }, el('span', { class: 'rp-bar', style: `left:${mix(0, STEM_X)};width:${mix(BAR_W, STEM_W)};bottom:0;height:${OPEN.i[1]}em;opacity:calc(var(--t) * 1.6 - .3)` }));
-  const iSlot = el('span', { class: 'rp-ex-slot', style: `width:${mix(BAR_W + BAR_GAP, ADV.i - .012)}` }, iBar, el('span', { class: 'rp-ex-gh' }, 'i'));
-  const slots = [exSlot('p', rest[0]), exSlot('p', rest[1]), exSlot('l', rest[2]), exSlot('e', rest[3])];
+  const [h0, ...rest] = bars;
+  const R = el('span', { class: 'rp-gr rp-ex-r', style: `width:${mix(BAR_W + BAR_GAP, ADV.R)}` }, 'R', el('span', { class: 'rp-gr-pane rp-ex-pane', 'data-l': 'R' },
+    el('span', { class: 'rp-ex-ghost', style: `top:${(.12 + .829 - MID - h0 / 2).toFixed(3)}em;height:${h0}em` })));
+  const e = el('span', { class: 'rp-ex-slot', style: `width:${mix(0, ADV.e)}` }, el('span', { class: 'rp-ex-gh rp-ex-e' }, 'e'));
   const out = el('span', { class: 'rp-logo rp-wordmark rp-ex' + (open ? ' open' : ''), style: `--ts:${size}px;--t:${t};`, role: 'img', 'aria-label': sub ? 'Ripple: flowstate' : 'Ripple' },
-    el('span', { class: 'rp-wm-word', 'aria-hidden': 'true' }, R, iSlot, ...slots),
+    el('span', { class: 'rp-wm-word', 'aria-hidden': 'true' }, R, exSlot('i', rest[0]), exSlot('p', rest[1]), exSlot('p', rest[2]), exSlot('l', rest[3]), e),
     sub ? el('span', { class: 'rp-wm-sub', 'aria-hidden': 'true' }, 'flowstate') : null);
   if (toggle) out.addEventListener('click', () => out.classList.toggle('open'));
   return out;

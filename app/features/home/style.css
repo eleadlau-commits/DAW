@@ -44,6 +44,8 @@
   border-left: max(1px, .016em) solid color-mix(in srgb, var(--text) 60%, transparent); box-sizing: border-box; }
 .rp-gr-pane::before { content: attr(data-l); position: absolute; top: .12em; left: calc(var(--shift) - var(--pane-x) - max(1px, .016em));
   color: var(--text); opacity: .72; filter: blur(.006em); }
+.rp-pfill-w { position: absolute; left: 0; bottom: 0; width: 1em; height: 1em; pointer-events: none; }
+.rp-pfill { width: 100%; height: 100%; overflow: visible; fill: var(--text); }
 /* waveMark: five centred bars. Bar width .1em, gap .08em; the pane is .36em wide like the R's. */
 .rp-wv { align-items: center; gap: .08em; height: 1em; }
 .rp-wv-b { position: relative; width: .1em; background: var(--text); }
@@ -60,11 +62,12 @@
 .rp-ex .rp-wm-word { display: inline-flex; align-items: baseline; }
 .rp-ex-slot { display: inline-block; position: relative; white-space: nowrap; }
 .rp-ex-gh { opacity: calc((var(--t) - .6) * 2.5); }
+.rp-ex-e { opacity: calc((var(--t) - .75) * 4); }
 .rp-ex-r { overflow: visible; display: inline-block; }
 .rp-ex-r::before { opacity: calc((var(--t) - .6) * 2.5); }
 .rp-ex-pane { left: calc(-.05em + .07em * var(--t)); width: calc(.22em + .14em * var(--t)); }
 .rp-ex-pane::before { opacity: calc((var(--t) - .6) * 1.8); }
-.rp-ex-ghost { position: absolute; left: calc(.1em - .09em * var(--t)); width: .1em; background: var(--text); opacity: calc(.72 * (1 - var(--t) * 1.6)); filter: blur(.006em); }
+.rp-ex-ghost { position: absolute; left: calc(.12em - .11em * var(--t)); width: .1em; background: var(--text); opacity: calc(.72 * (1 - var(--t) * 1.6)); filter: blur(.006em); }
 .rp-ex .rp-wm-sub { opacity: calc((var(--t) - .7) * 3.3); }
 /* The descriptor hangs from the pane's left edge. */
 .rp-wm-sub { font-family: var(--font-display); font-style: italic; font-size: .36em; font-weight: 400; letter-spacing: .06em;
@@ -305,3 +308,4 @@ html[data-skin="panes"] .hm-dot.on { background: var(--text); }
 .hm-dens span { display: flex; flex-direction: column; gap: 2px; }
 .hm-dens small { color: var(--muted); }
 .hm-dens-v { font-size: 13px; color: var(--muted); text-align: right; }
+.rp-ex .rp-pfill-w { opacity: calc((var(--t) - .6) * 2.5); }
