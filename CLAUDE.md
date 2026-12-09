@@ -26,7 +26,8 @@ lose a box: deleting what it hangs on re-hangs it or frees it in place · every 
 | `recorder` | Voice memos from the microphone | | service `recorder` |
 | `room` | A song's workspace: canvas, time scale, strips, boxes, pins, rotate tool, panels in tab groups that dock or float, workspaces, anchors, timeline, comments on the canvas | material (player, recorder, seed-to-song) | service `room`; slot `room.tools` |
 | `home` | The songs as glass blinds (spring motion), Unsorted first, Add a song last, quick capture | material (room, player, recorder) | adds to `views`, `settings` |
-| `roomfile` | Save a room as a `.briktion` file (format 2) and open one (1 or 2) | material (room) | adds to `room.tools`, `header.buttons` |
+| `roomfile` | Save a room as a `.briktion` file (format 2) and open one (1 or 2) | material (room) | service `roomfile`; adds to `room.tools`, `header.buttons` |
+| `lite` | "Open in Lite": hands the room to Ripple Lite (the arrangement DAW, `Ripple-DAW` repo) in a new tab (web only) | material (roomfile, room) | adds to `room.tools`, `settings` |
 | `sync` | Firebase sign-in and Firestore sync of shared songs (items, links, comments, every file) | material (room) | adds to `account`, `room.tools`, `settings` |
 
 ## How to work on it

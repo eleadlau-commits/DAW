@@ -1,0 +1,8 @@
+{
+  "name": "Lite",
+  "description": "Opens a song in Ripple Lite, the arrangement DAW, for tracks, mixing and export.",
+  "version": "0.1.0",
+  "main": "Lite.js",
+  "requires": ["material"],
+  "uses": ["roomfile", "room"]
+}

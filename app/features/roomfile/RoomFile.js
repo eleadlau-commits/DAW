@@ -1,5 +1,6 @@
 // Room files: a song's whole room as one .briktion file, recordings and pictures included.
 // Adds "Save as file" to an open room's top bar and "Open a room file" to the menu.
+// Offers `roomfile`: text(roomId) → { name, title, text } (the room as .briktion text, files included).
 // Saved data: none.
 
 import { Feature, ui } from 'folio';
@@ -10,23 +11,30 @@ const { el } = ui;
 export default class RoomFile extends Feature {
   start() {
     this.m = this.use('material');
+    this.provide('roomfile', { text: (id) => this.text(id) });
     this.add('room.tools', { id: 'roomfile', label: 'Save as a file', icon: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>', order: 50, onClick: (id) => this.save(id) });
     this.add('header.buttons', { id: 'roomfile-open', label: 'Open a room file', icon: 'book', order: 30, onClick: () => this.open() });
   }
 
-  async save(roomId) {
+  async text(roomId) {
     const snap = this.m.snapshot(roomId);
-    if (!snap) return;
+    if (!snap) return null;
     const files = {};
     for (const media of this.m.M.mediaOf(this.m.world, roomId)) {
       const blob = await this.m.mediaBlob(media);
       if (blob) files[media] = { mime: blob.type || '', data: toBase64(new Uint8Array(await blob.arrayBuffer())) };
     }
-    const blob = new Blob([pack(snap, files)], { type: 'application/json' });
-    const name = fileName(snap.room.title);
+    return { name: fileName(snap.room.title), title: snap.room.title, text: pack(snap, files) };
+  }
+
+  async save(roomId) {
+    const out = await this.text(roomId);
+    if (!out) return;
+    const { name, title } = out;
+    const blob = new Blob([out.text], { type: 'application/json' });
     const file = new File([blob], name, { type: 'application/json' });
     if (navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: snap.room.title }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+      try { await navigator.share({ files: [file], title }); return; } catch (e) { if (e?.name === 'AbortError') return; }
     }
     const url = URL.createObjectURL(blob);
     const a = el('a', { href: url, download: name });
