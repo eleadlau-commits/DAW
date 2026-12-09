@@ -3,6 +3,10 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
+  { v: '0.16.0', date: '2026-12-09', notes: [
+    'Albums: a solid, dark plate on Home with a cover picture (PNG, JPEG or WebP), standing taller than the glass panes. Its songs stand right after it; click the plate twice (or Enter) to fold them into the one plate, and again to open it.',
+    'In Edit, put a song in an album or start a new one from the song\'s album menu; on the plate, rename it, choose its cover, move the whole album along the row, or unmake it (the songs stay).',
+    'Share the album (on the pulled-out plate) shares every song in it with one email, cover included; songs added to a shared album later are shared with the same people automatically.'] },
   { v: '0.15.0', date: '2026-12-09', notes: [
     'Edit Home: press Edit beside the search to arrange the songs. Bring a song to the front and move it left or right (Alt+arrow keys work too), rename it in place, or delete it (it asks first). The order is kept; Unsorted stays first and Add a song last. Press Done (or Enter or Esc) to finish.'] },
   { v: '0.14.2', date: '2026-12-09', notes: [

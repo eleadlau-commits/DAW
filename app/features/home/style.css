@@ -278,3 +278,35 @@ dialog .hm-confirm-row .btn.danger { background: #a2463c !important; color: #fff
   .hm-ename { width: 100%; order: -1; }
   .hm.editing .hm-info { height: auto; }
 }
+
+/* ---- Albums: solid dark plates ----
+   Light belongs to the songs being made; dark comes in through albums. An album is a solid plate,
+   not glass: opaque, its cover on the face, and taller than the panes, so its edge stands proud
+   of the row. Folded, it shows the edges of the songs stacked behind it. */
+.hm-pane.t-album { --edge: #15181b; }
+.hm-pane.t-album .hm-plate {
+  inset: -5% 0 -1.5% 0; background: linear-gradient(90deg, #262b30, #1b1f23 18%, #16191c 70%, #20252a);
+  box-shadow: inset 2px 0 0 rgba(255, 255, 255, .16), inset 9px 0 0 #0f1113, inset 10px 0 0 rgba(255, 255, 255, .06),
+    inset -2px 0 0 rgba(255, 255, 255, .1), inset -8px 0 0 #0f1113, inset 0 1px 0 rgba(255, 255, 255, .14),
+    0 30px 60px -26px rgba(10, 12, 14, .55);
+}
+.hm-pane.t-album .hm-glass::before { background: linear-gradient(108deg, transparent 22%, rgba(255, 255, 255, .07) 29%, transparent 36%); z-index: 2; }
+.hm-cover { position: absolute; inset: 0; background: center / cover no-repeat; opacity: .92; }
+.hm-pane.t-album:not(.has-cover) .hm-cover { background-image: radial-gradient(ellipse at 70% 30%, rgba(255, 255, 255, .06), transparent 60%); }
+.hm-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(12, 14, 16, .78), rgba(12, 14, 16, .25) 30%, rgba(12, 14, 16, .1) 60%, rgba(12, 14, 16, .4)); }
+.hm-pane.t-album .hm-name { color: rgba(244, 246, 247, .92); z-index: 1; left: 18px; }
+.hm-pane.t-album.pulled .hm-plate { background: #121416; backdrop-filter: none;
+  box-shadow: inset 2px 0 0 rgba(255, 255, 255, .2), inset 9px 0 0 #0b0c0d, 0 0 0 1px rgba(255, 255, 255, .5), 0 0 30px 4px rgba(255, 255, 255, .55), 0 40px 90px -30px rgba(10, 12, 14, .6); }
+.hm-pane.t-album.pulled .hm-shade { background: linear-gradient(180deg, rgba(12, 14, 16, .2), rgba(12, 14, 16, .55) 45%, rgba(12, 14, 16, .9)); }
+.hm-aface { z-index: 1; top: auto; justify-content: flex-end; color: rgba(244, 246, 247, .9); }
+.hm-acount { font-size: var(--fs-xs); letter-spacing: .2em; text-transform: uppercase; color: rgba(244, 246, 247, .6); }
+.hm-alist { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: var(--fs-m); color: rgba(244, 246, 247, .85); }
+.hm-aface .hm-q { background: rgba(255, 255, 255, .1); color: #f2f4f5; border-color: rgba(255, 255, 255, .18); }
+.hm-aface .hm-q:hover { background: rgba(255, 255, 255, .18); }
+/* Folded: the songs' edges stacked behind the plate. */
+.hm-stack { position: absolute; inset: -3% -2px 0 auto; width: 100%; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .3s; }
+.hm-pane.t-album.folded .hm-stack { opacity: 1; box-shadow: 7px 0 0 -1px rgba(42, 48, 55, .55), 13px 0 0 -2px rgba(42, 48, 55, .32), 19px 0 0 -3px rgba(42, 48, 55, .18); }
+/* Songs in an open album: a dark sill along their foot ties them to the plate. */
+.hm-pane.in-album .hm-glass { box-shadow: var(--glass-rim), inset 0 -4px 0 rgba(22, 25, 28, .55); }
+.hm-pane.in-album.pulled .hm-glass { box-shadow: var(--glass-rim), inset 0 -4px 0 rgba(22, 25, 28, .55), 0 0 0 1px rgba(255, 255, 255, .95), 0 0 26px 4px rgba(255, 255, 255, .9), 0 0 70px 14px rgba(255, 255, 255, .55), 0 40px 90px -30px rgba(42, 48, 55, .28); }
+.hm-ealbum { height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid rgba(42, 48, 55, .14); background: rgba(255, 255, 255, .7); color: var(--text); font: 500 12px var(--font); max-width: 150px; }

@@ -84,6 +84,7 @@ export function mediaIds(state) {
     for (const t of it.takes || []) if (t.media) ids.add(t.media);
   }
   if (state?.room?.finished?.media) ids.add(state.room.finished.media);
+  if (state?.room?.album?.cover) ids.add(state.room.album.cover); // its album's cover travels with it
   return [...ids];
 }
 

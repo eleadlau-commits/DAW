@@ -5,5 +5,5 @@
   "main": "Home.js",
   "styles": ["style.css"],
   "requires": ["material"],
-  "uses": ["room", "player", "recorder", "seed-to-song"]
+  "uses": ["room", "player", "recorder", "seed-to-song", "sync"]
 }
