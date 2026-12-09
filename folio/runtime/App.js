@@ -225,6 +225,25 @@ export class App {
   registerOfflineSupport() {
     if (this.platform.native || this.config.test) return;
     if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) return;
+    // The saved copy opens first, so a new version arrives a moment after the app opens. When it
+    // does (and this page was running an older one), say so, with a button to load it.
+    const hadOld = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadOld || this.updateShown) return;
+      this.updateShown = true;
+      this.emit('app:updated');
+      const bar = document.createElement('div');
+      bar.className = 'folio-update';
+      bar.setAttribute('role', 'status');
+      bar.innerHTML = '<span>A new version is ready.</span>';
+      const go = document.createElement('button');
+      go.type = 'button'; go.textContent = 'Reload'; go.onclick = () => location.reload();
+      const later = document.createElement('button');
+      later.type = 'button'; later.className = 'later'; later.textContent = 'Later'; later.setAttribute('aria-label', 'Later');
+      later.onclick = () => bar.remove();
+      bar.append(go, later);
+      document.body.append(bar);
+    });
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 }

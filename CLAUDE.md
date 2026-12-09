@@ -38,3 +38,7 @@ lose a box: deleting what it hangs on re-hangs it or frees it in place · every 
    with `this.storage.once(...)`. The app's `id` (`briktion`) and `native.appId` never change.
 5. Run `python build.py test` and fix everything before handing over.
 6. Branches are `claude/<what>`; never push straight to `main`.
+7. **Mark every version.** Each change that will be merged raises `version` in `app/app.json`
+   (minor for features, patch for fixes) and adds an entry, newest first, to both
+   `app/features/home/changes.js` (shown from the version mark on Home) and `CHANGELOG.md`. The newest
+   entry's version must match app.json. After merging, tag the merge commit `v<version>`.

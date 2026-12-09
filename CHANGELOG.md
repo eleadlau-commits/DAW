@@ -1,0 +1,39 @@
+# Changelog
+
+Every version of Ripple, newest first. The app shows the same list from the version mark on Home
+(app/features/home/changes.js). Each merged change raises `version` in app/app.json and adds an entry
+to both. Release tags are `v<version>`; CI's `build-N` tags count builds.
+
+## 0.10.0 (2026-12-09)
+- Each pane's draft plays from its very edge: a triangle 20% down, its line as long as the draft.
+- A song with no draft shows a grey triangle and a line fading out halfway.
+- The row glides along a curvier arc.
+- Versions are marked: this list, and a prompt to reload when a new version arrives.
+
+## 0.9.0 (2026-12-09)
+- New logo: a five-stroke mark, a new wordmark and new app icons.
+
+## 0.8.0 (2026-12-09)
+- Panes turn left so titles face you; a click pulls a pane out over the others.
+- Repeated controls removed from rooms (one place for each thing).
+
+## 0.7.0 (2026-12-09)
+- Room panels as tabs that dock or float, workspaces, and the Anchors, Timeline, Versions and History panels.
+
+## 0.6.0 (2026-12-09)
+- One panel per job in rooms, comments on the canvas in layers, recordings as simple lines, a top bar for the song only.
+
+## 0.5.0 (2026-12-09)
+- Glass to the top of the window, CD-like hover, a smoother row with a scroll bar, sharp room zoom.
+
+## 0.4.0 (2026-12-09)
+- Home as glass blinds; rooms in glass.
+
+## 0.3.0 (2026-12-09)
+- The misty glass look, light by default.
+
+## 0.2.0 (2026-12-08)
+- Ripple: flowstate. Rooms with a time scale, anchored lyrics, stacked takes and comment layers.
+
+## 0.1.0 (2026-12-08)
+- The first version, with shared songs.

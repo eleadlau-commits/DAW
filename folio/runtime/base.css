@@ -598,6 +598,16 @@ dialog.dialog-box {
 .feature-row.off .feature-text { opacity: 0.6; }
 .problems { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
 
+/* ---- A new version is ready (App.registerOfflineSupport) ---- */
+
+.folio-update {
+  position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 10000;
+  display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border-radius: var(--shape-btn);
+  background: var(--text); color: var(--bg); font-size: 13.5px; font-weight: 500; box-shadow: 0 10px 30px -12px rgba(0, 0, 0, .4);
+}
+.folio-update button { border: 0; border-radius: calc(var(--shape-btn) - 2px); padding: 6px 12px; font: inherit; cursor: pointer; background: var(--bg); color: var(--text); }
+.folio-update button.later { background: transparent; color: inherit; opacity: .7; }
+
 /* ---- Message at the bottom ---- */
 
 .toast {

@@ -11,6 +11,15 @@ export function logShare(seconds, most = 600) {
   return Math.min(1, Math.log1p(seconds) / Math.log1p(most));
 }
 
+// The draft's play-line on a pane's edge: how far down it runs, as a share of the pane's height.
+// It starts 20% down; its length follows the draft's own length on a log scale from 10 seconds to 10 minutes,
+// which spreads out the 1 to 6 minutes most songs last, while a short sketch still shows.
+export const LINE_TOP = 0.2;
+export function lineLength(seconds) {
+  const share = seconds > 0 ? Math.max(0, Math.min(1, Math.log(Math.max(10, seconds) / 10) / Math.log(60))) : 0;
+  return 0.06 + share * 0.68; // so the longest ends at 94%
+}
+
 // The pane nearest the middle for a row position.
 export const nearest = (pos, n) => (n ? Math.max(0, Math.min(n - 1, Math.round(pos))) : 0);
 
@@ -51,7 +60,7 @@ export const slideOut = (lift, width) => -lift * width * 0.14;
 // from you toward the sides. Past the steepest part it carries straight on, so far panes never
 // swing back round.
 export function arc(x, radius) {
-  const most = 1.1;
+  const most = 1.35;
   const t = x / radius;
   const c = Math.max(-most, Math.min(most, t));
   const rest = (t - c) * radius; // beyond the bend: along the tangent

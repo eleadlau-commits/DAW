@@ -44,7 +44,18 @@ html[data-skin="panes"] {
   background: rgba(255, 255, 255, .5); border: 1px solid var(--pane-line); color: var(--muted); transition: background .2s, border-color .2s; }
 .hm-find:focus-within { background: rgba(255, 255, 255, .9); border-color: rgba(42, 48, 55, .3); color: var(--text); }
 .hm-search { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); font: 14px var(--font); }
-.hm-brand { margin-left: 14px; display: flex; align-items: center; }
+.hm-brand { margin-left: 14px; display: flex; align-items: center; position: relative; }
+/* The version mark: small, under the wordmark; opens What's new. */
+.hm-brand .hm-ver { position: absolute; right: 0; top: 100%; margin-top: 4px; border: 0; background: none; padding: 2px 0; cursor: pointer;
+  font: 500 10px/1 var(--font); letter-spacing: .08em; color: var(--muted); opacity: .75; }
+.hm-brand .hm-ver:hover { opacity: 1; color: var(--text); }
+.hm-news-now { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.hm-news-v { padding: 10px 0; border-top: 1px solid var(--line, rgba(42, 48, 55, .1)); }
+.hm-news-v h3 { margin: 0 0 6px; display: flex; gap: 10px; align-items: baseline; font-size: 13px; }
+.hm-news-v h3 small { color: var(--muted); font-weight: 400; }
+.hm-news-v.now h3 b::after { content: ' · this one'; color: var(--muted); font-weight: 400; }
+.hm-news-v ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: var(--text-2, var(--text)); }
+.hm-news .dialog-content { max-height: 70vh; overflow: auto; }
 
 /* The mark and wordmark (logo.js) are inline SVG drawn in the text colour. */
 .rp-logo { display: inline-flex; color: var(--text); line-height: 0; }
@@ -81,19 +92,23 @@ html[data-skin="panes"] {
 .hm-pane.tinted .hm-name { color: color-mix(in srgb, var(--tint) 50%, var(--text)); }
 .hm-pane.t-unsorted .hm-name { color: var(--muted); }
 
-/* Length and the draft: a line on the left edge, beside the title, with a triangle on top. */
-.hm-pin { position: absolute; left: 40px; top: 180px; bottom: 26px; width: 24px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; }
-.hm-line { position: relative; width: 1.5px; height: var(--h); background: linear-gradient(0deg, rgba(42, 48, 55, .08), rgba(42, 48, 55, .5)); transition: background .3s; }
-.hm-pane.tinted .hm-line { background: linear-gradient(0deg, color-mix(in srgb, var(--tint) 15%, transparent), var(--tint)); }
-.hm-pin small { font-size: 10px; letter-spacing: .08em; color: var(--muted); writing-mode: vertical-rl; transform: rotate(180deg); }
-.hm-play { position: absolute; left: 50%; top: -26px; width: 26px; height: 26px; margin-left: -13px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+/* The draft, on the pane's very edge: a triangle 20% down and a line beneath it as long as the
+   song. Outside the glass (which clips), centred on the left edge. */
+.hm-pin { position: absolute; left: 0; top: var(--top); height: var(--h); width: 0; z-index: 2; pointer-events: none; }
+.hm-line { position: absolute; left: -0.75px; top: 0; bottom: 0; width: 1.5px; background: linear-gradient(180deg, rgba(42, 48, 55, .6), rgba(42, 48, 55, .14)); transition: background .3s; }
+.hm-pane.tinted .hm-line { background: linear-gradient(180deg, var(--tint), color-mix(in srgb, var(--tint) 20%, transparent)); }
+.hm-pin.no-draft .hm-line { background: linear-gradient(180deg, rgba(42, 48, 55, .34), rgba(42, 48, 55, 0)); }
+.hm-pin small { position: absolute; left: 7px; bottom: 0; font-size: 10px; letter-spacing: .08em; color: var(--muted); writing-mode: vertical-rl; transform: rotate(180deg); }
+.hm-play { position: absolute; left: -13px; top: -30px; width: 26px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; pointer-events: auto; }
 .hm-play::before { content: ''; width: 11px; height: 13px; background: var(--text); clip-path: polygon(0 0, 100% 50%, 0 100%); transition: transform .2s var(--spring); }
 .hm-pane.tinted .hm-play::before { background: color-mix(in srgb, var(--tint) 55%, var(--text)); }
-.hm-play:hover::before { transform: scale(1.18); }
+.hm-play:hover:not(:disabled)::before { transform: scale(1.18); }
+.hm-play:disabled { cursor: default; }
+.hm-pin.no-draft .hm-play::before { background: rgba(42, 48, 55, .3); }
 .hm-play.on::before { clip-path: polygon(0 0, 35% 0, 35% 100%, 0 100%, 0 0, 65% 0, 100% 0, 100% 100%, 65% 100%, 65% 0); }
 
 /* The face: only on a pulled pane. Its parts arrive one after another. */
-.hm-face { position: absolute; left: 80px; right: 22px; top: 150px; bottom: 30px; display: flex; flex-direction: column; gap: 18px; pointer-events: none; }
+.hm-face { position: absolute; left: 48px; right: 22px; top: 150px; bottom: 30px; display: flex; flex-direction: column; gap: 18px; pointer-events: none; }
 /* Every pane shows what is on it faintly, like writing seen through glass; pulled out, it reads
    clearly and its controls appear. */
 .hm-face > * { opacity: .3; transition: opacity .3s ease, transform .35s var(--spring); }
@@ -179,7 +194,7 @@ html[data-skin="panes"] {
   .hm-top { flex-wrap: wrap; padding: 12px 14px; }
   .hm-find { order: 3; width: 100%; margin: 0; }
   .hm-brand { margin-left: auto; }
-  .hm-face { left: 72px; right: 18px; }
+  .hm-face { left: 42px; right: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hm-face > *, .hm-info-line { transition: none !important; animation: none !important; }
