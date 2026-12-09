@@ -59,3 +59,13 @@ export function wordmark({ size = 30, sub = true, wave = 'type' } = {}) {
     el('span', { class: 'rp-wm-word', 'aria-hidden': 'true' }, glassR(), stroke('i', w.i), stroke('p', w.p1), stroke('p', w.p2), stroke('l', w.l), 'e'),
     sub ? el('span', { class: 'rp-wm-sub', 'aria-hidden': 'true' }, 'flowstate') : null);
 }
+
+// A first sketch of the next mark: five upright bars, centred on one line like a voice-memo
+// recording. `pane` stands the one glass pane over the first bar (same rule as the R: the bar behind
+// it moves right and softens). Not used by the app yet; the app still shows the type wordmark.
+export const BARS = [.34, .66, 1, .58, .26];       // heights in em, centred on the middle line
+export function waveMark({ size = 40, bars = BARS, pane = true } = {}) {
+  return el('span', { class: 'rp-logo rp-wv', style: `--ts:${size}px`, 'aria-hidden': 'true' },
+    ...bars.map((h, i) => el('span', { class: 'rp-wv-b' + (pane && i === 0 ? ' rp-wv-g' : ''), style: `height:${h}em` },
+      pane && i === 0 ? el('span', { class: 'rp-wv-pane' }, el('span', { class: 'rp-wv-s', style: `height:${h}em` })) : null)));
+}

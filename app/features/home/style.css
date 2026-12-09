@@ -44,6 +44,15 @@
   border-left: max(1px, .016em) solid color-mix(in srgb, var(--text) 60%, transparent); box-sizing: border-box; }
 .rp-gr-pane::before { content: attr(data-l); position: absolute; top: .12em; left: calc(var(--shift) - var(--pane-x) - max(1px, .016em));
   color: var(--text); opacity: .72; filter: blur(.006em); }
+/* waveMark: five centred bars. Bar width .1em, gap .08em; the pane is .36em wide like the R's. */
+.rp-wv { align-items: center; gap: .08em; height: 1em; }
+.rp-wv-b { position: relative; width: .1em; background: var(--text); }
+.rp-wv-g { background: none; }
+.rp-wv-pane { position: absolute; top: -.1em; bottom: -.1em; left: -.06em; width: .36em; overflow: hidden; box-sizing: border-box;
+  background: color-mix(in srgb, var(--text) 3.5%, transparent); box-shadow: inset calc(-1 * max(1px, .01em)) 0 0 color-mix(in srgb, var(--text) 14%, transparent);
+  border-left: max(1px, .016em) solid color-mix(in srgb, var(--text) 60%, transparent); }
+.rp-wv-s { position: absolute; left: .13em; top: 50%; width: .1em; transform: translateY(-50%);
+  background: var(--text); opacity: .72; filter: blur(.006em); }
 /* The descriptor hangs from the pane's left edge. */
 .rp-wm-sub { font-family: var(--font-display); font-style: italic; font-size: .36em; font-weight: 400; letter-spacing: .06em;
   color: var(--text-2, var(--muted)); margin-left: calc(var(--pane-x) / .36); line-height: 1; }
