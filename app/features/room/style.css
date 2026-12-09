@@ -93,7 +93,8 @@
 .rp-stage.tool-hand, .rp-stage.tool-hand * { cursor: grab !important; }
 .rp-stage.panning, .rp-stage.panning * { cursor: grabbing !important; }
 .rp-stage.pinning { cursor: crosshair; }
-.rp-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.rp-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.rp-world.moving { will-change: transform; }
 .rp-objects { position: absolute; left: 0; top: 0; }
 .rp-objects > * { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 /* Force fields: a misty glow behind each item */
