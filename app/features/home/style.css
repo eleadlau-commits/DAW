@@ -46,26 +46,9 @@ html[data-skin="panes"] {
 .hm-search { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); font: 14px var(--font); }
 .hm-brand { margin-left: 14px; display: flex; align-items: center; }
 
-/* The mark and wordmark (logo.js): one pane, one shift. Every length is a fraction of the type
-   size (1em = --ts), so the lockup scales as one piece. Colour is the text colour only. */
-.rp-logo { --pane-x: .02em; --pane-w: .36em; --shift: .07em; --edge: calc(var(--pane-x) + var(--pane-w));
-  display: inline-flex; color: var(--text); font-size: var(--ts, 34px); line-height: 1; }
-.rp-wordmark { flex-direction: column; align-items: flex-start; gap: .1em; }
-.rp-wm-word, .rp-mark { font-family: 'Ripple Mark', var(--font); font-weight: 560; font-stretch: 116%; letter-spacing: -.012em; white-space: nowrap; }
-/* The real R keeps its width but is drawn by ::before, hidden where the pane stands. */
-.rp-gr { position: relative; display: inline-block; color: transparent; }
-.rp-gr::before { content: 'R'; position: absolute; inset: 0; color: var(--text);
-  -webkit-mask-image: linear-gradient(90deg, transparent var(--edge), #000 var(--edge));
-          mask-image: linear-gradient(90deg, transparent var(--edge), #000 var(--edge)); }
-/* The pane: a faint sheet with one bright edge. Behind it the R moves right by --shift and softens. */
-.rp-gr-pane { position: absolute; top: -.12em; bottom: -.06em; left: var(--pane-x); width: var(--pane-w); overflow: hidden;
-  background: color-mix(in srgb, var(--text) 3.5%, transparent); box-shadow: inset calc(-1 * max(1px, .01em)) 0 0 color-mix(in srgb, var(--text) 14%, transparent);
-  border-left: max(1px, .016em) solid color-mix(in srgb, var(--text) 60%, transparent); box-sizing: border-box; }
-.rp-gr-pane::before { content: attr(data-l); position: absolute; top: .12em; left: calc(var(--shift) - var(--pane-x) - max(1px, .016em));
-  color: var(--text); opacity: .72; filter: blur(.006em); }
-/* The descriptor hangs from the pane's left edge. */
-.rp-wm-sub { font-family: var(--font-display); font-style: italic; font-size: .36em; font-weight: 400; letter-spacing: .06em;
-  color: var(--text-2, var(--muted)); margin-left: calc(var(--pane-x) / .36); line-height: 1; }
+/* The mark and wordmark (logo.js) are inline SVG drawn in the text colour. */
+.rp-logo { display: inline-flex; color: var(--text); line-height: 0; }
+.rp-wm, .rp-mk { display: block; }
 
 /* ---- The row ---- */
 .hm-scene { position: absolute; inset: 0; cursor: grab; touch-action: pan-y; }

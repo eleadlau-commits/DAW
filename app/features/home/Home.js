@@ -74,7 +74,7 @@ export default class Home extends Feature {
           el('button', { type: 'button', class: 'hm-ib', title: 'Menu: settings, room files, about', 'aria-label': 'Menu', onclick: () => this.app.shell.openMenu() }, icon('menu')),
           el('button', { type: 'button', class: 'hm-ib', title: 'Account', 'aria-label': 'Account', onclick: () => this.app.shell.openAccount?.() }, icon('account'))),
         el('label', { class: 'hm-find' }, icon('search'), this.search),
-        el('div', { class: 'hm-brand' }, wordmark({ size: 30 }))),
+        el('div', { class: 'hm-brand' }, wordmark({ size: 38 }))),
       this.scene, nav(-1, 'Previous song (←)'), nav(1, 'Next song (→)'), this.info, this.scrollBar());
     container.append(this.root);
     this.wire();
