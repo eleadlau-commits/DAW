@@ -4,6 +4,9 @@ Every version of Ripple, newest first. The app shows the same list from the vers
 (app/features/home/changes.js). Each merged change raises `version` in app/app.json and adds an entry
 to both. Release tags are `v<version>`; CI's `build-N` tags count builds.
 
+## 0.13.0 (2026-12-09)
+- "Open in Lite" in a song's top bar opens the song in Ripple Lite, the arrangement DAW, in a new tab, with its recordings as clips (web only; Lite's address is in Settings).
+
 ## 0.12.0 (2026-12-09)
 - The room's top bar runs the full width, with both rails beneath it; Back to all songs is on the top bar.
 - An arrow at the top of the panel rail folds it; the top bar's hide-panels button is gone (P still hides them).
