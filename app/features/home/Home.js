@@ -14,7 +14,8 @@
 // stand (0 to 1).
 
 import { Feature, ui, time } from 'folio';
-import { logShare, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf } from './blinds.js';
+import { CHANGES } from './changes.js';
+import { lineLength, LINE_TOP, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf, arc, pullPath } from './blinds.js';
 import { wordmark } from './logo.js';
 
 const { el } = ui;
@@ -64,7 +65,7 @@ export default class Home extends Feature {
     this.search = el('input', { type: 'search', class: 'hm-search', placeholder: 'Search songs and lyrics', 'aria-label': 'Search songs and lyrics',
       oninput: (e) => { this.query = e.target.value.trim().toLowerCase(); this.pulled = null; this.draw(); this.jump(0); } });
     this.row = el('div', { class: 'hm-row' });
-    this.scene = el('div', { class: 'hm-scene', 'data-own-swipe': '' }, el('div', { class: 'hm-floor', 'aria-hidden': 'true' }), this.row);
+    this.scene = el('div', { class: 'hm-scene', 'data-own-swipe': '' }, this.floorSvg(), this.row);
     this.info = el('div', { class: 'hm-info', 'aria-live': 'polite' });
     const nav = (dir, label) => el('button', { type: 'button', class: `hm-nav hm-${dir < 0 ? 'prev' : 'next'}`, 'aria-label': label, title: label,
       onclick: () => this.go(nearest(this.target, this.panes.length) + dir) });
@@ -74,7 +75,8 @@ export default class Home extends Feature {
           el('button', { type: 'button', class: 'hm-ib', title: 'Menu: settings, room files, about', 'aria-label': 'Menu', onclick: () => this.app.shell.openMenu() }, icon('menu')),
           el('button', { type: 'button', class: 'hm-ib', title: 'Account', 'aria-label': 'Account', onclick: () => this.app.shell.openAccount?.() }, icon('account'))),
         el('label', { class: 'hm-find' }, icon('search'), this.search),
-        el('div', { class: 'hm-brand' }, wordmark({ size: 30 }))),
+        el('div', { class: 'hm-brand' }, wordmark({ size: 38 }),
+          el('button', { type: 'button', class: 'hm-ver', title: 'What\'s new', onclick: () => this.whatsNew() }, `v${this.app.config.version}`))),
       this.scene, nav(-1, 'Previous song (←)'), nav(1, 'Next song (→)'), this.info, this.scrollBar());
     container.append(this.root);
     this.wire();
@@ -117,6 +119,35 @@ export default class Home extends Feature {
       this.thW = Math.max(28, this.TW / Math.max(1, this.panes?.length || 1));
       this.thumb.style.width = `${this.thW.toFixed(1)}px`;
     }
+    this.drawFloor();
+  }
+
+  // The floor line: not straight, but the arc the panes glide along, seen in the same perspective,
+  // so it runs under the foot of every pane.
+  floorSvg() {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'hm-floor'); svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = '<defs><linearGradient id="hm-floor-fade" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="currentColor" stop-opacity="0"/><stop offset=".22" stop-color="currentColor" stop-opacity="1"/><stop offset=".78" stop-color="currentColor" stop-opacity="1"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path fill="none" stroke="url(#hm-floor-fade)" stroke-width="1"/>';
+    this.floorPath = svg.querySelector('path');
+    return svg;
+  }
+
+  drawFloor() {
+    const pane = this.parts?.[0];
+    if (!this.floorPath || !pane) return;
+    const W = this.W; const PW = this.PW;
+    const H = pane.offsetHeight; const cy = pane.offsetTop + H / 2;
+    // As in layout(): the same radius, the same offset, the same perspective.
+    const R = Math.max(W * 0.3, PW * 1.05);
+    const base = PW * 0.14;
+    const pts = [];
+    for (let t = -W * 1.6; t <= W * 1.6; t += W / 60) {
+      const p = arc(t, R);
+      const k = PERSPECTIVE / (PERSPECTIVE - p.z);
+      pts.push(`${(W / 2 + (p.x + base) * k).toFixed(1)},${(cy + (H / 2) * k).toFixed(1)}`);
+    }
+    this.floorPath.setAttribute('d', `M${pts.join('L')}`);
   }
 
   // The panes in order: Unsorted, the songs (most recently worked on first), then Add a song.
@@ -173,20 +204,23 @@ export default class Home extends Feature {
     const room = p.room;
     const items = this.m.items(room.id).filter((x) => !x.binned);
     const unsorted = p.type === 'unsorted';
-    const len = this.m.length(room.id);
     const f = room.finished;
 
-    // Right edge: the song's length as a line (log scale), with a triangle on top that plays the
-    // latest draft. That is all the play control is: the simplest mark that says "play".
+    // On the pane's very edge: the draft's play-line, starting 20% down, as long as the song (log
+    // scale), with a triangle on top that plays the latest draft. A song with no draft yet shows a
+    // grey triangle and a line fading out halfway down.
     let play = null;
-    if (!unsorted && f) {
-      play = el('button', { type: 'button', class: 'hm-play', 'aria-label': `Play the draft of ${room.title}`, title: `Play the draft: ${f.name} (Space)`,
-        onclick: (e) => { e.stopPropagation(); this.playDraft(room); } });
+    if (!unsorted) {
+      play = el('button', { type: 'button', class: 'hm-play', disabled: !f,
+        'aria-label': f ? `Play the draft of ${room.title}` : `${room.title} has no draft yet`,
+        title: f ? `Play the draft: ${f.name} (Space)` : 'No draft yet: add a finished track in the room',
+        onclick: (e) => { e.stopPropagation(); if (f) this.playDraft(room); } });
       play.addEventListener('pointerdown', (e) => e.stopPropagation());
     }
-    const pin = unsorted ? null : el('div', { class: `hm-pin${f ? ' has-draft' : ''}`, title: len ? `${mmss(len)} long` : 'No length yet' },
-      el('div', { class: 'hm-line', style: `--h:${Math.round(10 + logShare(len) * 78)}%` }, play),
-      el('small', {}, len ? mmss(len) : ''));
+    const sec = f?.seconds || 0; // the draft's own length, not the time scale
+    const pin = unsorted ? null : el('div', { class: `hm-pin${f ? ' has-draft' : ' no-draft'}`, title: f ? (sec ? `${mmss(sec)} long` : 'The draft') : 'No draft yet',
+      style: `--top:${LINE_TOP * 100}%;--h:${((f ? lineLength(sec) : 0.3) * 100).toFixed(1)}%` },
+      play, el('div', { class: 'hm-line' }), f && sec ? el('small', {}, mmss(sec)) : null);
 
     // The face: shown only once the pane is pulled out.
     let face;
@@ -224,7 +258,7 @@ export default class Home extends Feature {
     const node = el('div', { class: `hm-pane t-${p.type}${room.color ? ' tinted' : ''}`, 'data-i': i, 'data-room': room.id, style: room.color ? `--tint:${room.color}` : null },
       el('div', { class: 'hm-glass' },
         el('h2', { class: 'hm-name' }, unsorted ? 'Unsorted' : room.title),
-        face, pin));
+        face), pin);
     node.play = play;
     return node;
   }
@@ -294,27 +328,37 @@ export default class Home extends Feature {
     const gap = gapFor(this.storage.get('density', 0.5), PW);
     const at = this.pulled;
     const P = at != null ? this.slats[at]?.pull || 0 : 0;
-    // The row sits a little left of centre so a pulled pane lands in the middle.
-    const base = -PW * 0.22;
+    // The front pane stands a little right of the middle; pulled, it comes left, over the others,
+    // to the middle.
+    const base = PW * 0.14;
+    const R = Math.max(W * 0.3, PW * 1.05); // drawFloor uses the same
     const n = this.slats.length;
     for (const [i, s] of this.slats.entries()) {
       const d = i - this.pos;
-      const a = slatAngle({ pulled: s.pull });
-      let x = d * gap + base + parting(i, at, P, PW);
-      if (i === at) x = x * (1 - s.pull) + (-PW * 0.12) * s.pull;
-      const z = s.pull * PW * 0.34;
+      const path = pullPath(s.pull);
+      const a = slatAngle({ pulled: path.turn });
+      const place = arc(d * gap + parting(i, at, P, PW), R);
+      let x = place.x + base;
+      let z = place.z;
+      if (i === at) {
+        x = x * (1 - path.move);
+        z = z * (1 - path.move) + PW * 0.3 * path.move;
+      }
       const off = Math.abs(x) > W / 2 + PW * 1.2;
       if (off !== s.off) { s.node.style.visibility = off ? 'hidden' : ''; s.off = off; }
       if (off) continue;
-      // Hovered, the pane slides out along its own face (after the turn), toward you.
-      const out = slideOut(s.lift * (1 - s.pull), PW);
-      const t = `perspective(${PERSPECTIVE}px) translate3d(${x.toFixed(1)}px, ${(-s.pull * 30).toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${(-a).toFixed(2)}deg) translateX(${out.toFixed(1)}px)`;
+      // Hovered, the pane slides a little out along its own face toward you; pulled, further.
+      const out = slideOut(s.lift * (1 - s.pull), PW) + path.along * PW;
+      const t = `perspective(${PERSPECTIVE}px) translate3d(${x.toFixed(1)}px, ${(-path.move * 24).toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${a.toFixed(2)}deg) translateX(${out.toFixed(1)}px)`;
       if (t !== s.t) { s.node.style.transform = t; s.t = t; }
       // Nearer the edges of the window the glass hazes, as depth does in a photograph. Set as the
       // pane's own opacity (one composited value), not a variable every child would restyle on.
       const op = ((1 - Math.min(0.55, Math.max(0, (Math.abs(x) - PW * 0.4) / W))) * s.shown).toFixed(3);
       if (op !== s.op) { s.node.style.opacity = op; s.op = op; }
-      const zi = String(i === at && s.pull > 0.02 ? 5000 : n - i);
+      // Each pane's near left edge stands in front of the far right edge of the one before, so later
+      // panes are drawn over earlier ones. A pulled pane goes on top only once it has slid out from
+      // under its neighbour, so nothing jumps.
+      const zi = String(i === at && s.pull > 0.3 ? 5000 : i + 1);
       if (zi !== s.zi) { s.node.style.zIndex = zi; s.zi = zi; }
     }
     if (this.thumb) {
@@ -471,7 +515,7 @@ export default class Home extends Feature {
   ticks() {
     const s = this.player?.state;
     for (const node of this.parts || []) {
-      if (!node.play) continue;
+      if (!node.play || node.play.disabled) continue;
       const on = !!s?.playing && s.key === `finished:${node.dataset.room}`;
       node.play.classList.toggle('on', on);
       node.play.setAttribute('aria-label', on ? 'Pause the draft' : 'Play the draft');
@@ -507,6 +551,18 @@ export default class Home extends Feature {
     d.setContent(ta, el('div', { class: 'row hm-jot-buttons' }, el('button', { type: 'button', class: 'btn primary', onclick: keep }, 'Keep')));
     d.open();
     setTimeout(() => ta.focus(), 30);
+  }
+
+  // The version mark opens this: what changed in each version.
+  whatsNew() {
+    const { version, build } = this.app.config;
+    const d = ui.dialog({ title: 'What\'s new', size: 'box', className: 'hm-news', onClose: () => d.element.remove() });
+    d.setContent(
+      el('p', { class: 'hm-news-now' }, `You have version ${version}${build ? ` (build ${build})` : ''}.`),
+      ...CHANGES.map((c) => el('section', { class: `hm-news-v${c.v === version ? ' now' : ''}` },
+        el('h3', {}, el('b', {}, `v${c.v}`), el('small', {}, c.date)),
+        el('ul', {}, c.notes.map((n) => el('li', {}, n))))));
+    d.open();
   }
 
   create() {

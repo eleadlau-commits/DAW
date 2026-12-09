@@ -63,11 +63,20 @@ function hangParts(R, item) {
   const length = a.to === 'ruler' ? room.ruler.seconds : Math.max(3, rec?.seconds || 3);
   const time = el('input', { class: 'tf-in an-time', value: fmt(a.t), 'aria-label': 'Moment', inputmode: 'decimal' });
   time.addEventListener('change', () => { const t = parseTime(time.value, true); if (t != null) set({ t: Math.min(length, t) }); else time.value = fmt(a.t); });
-  time.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') time.blur(); });
-  const nudge = (d) => btn(`${d > 0 ? '+' : '−'}${Math.abs(d)}`, () => set({ t: Math.max(0, Math.min(length, Math.round((a.t + d) * 100) / 100)) }), { cls: 'an-nudge', title: `${d > 0 ? 'Later' : 'Earlier'} by ${Math.abs(d)} s` });
+  // Arrow keys nudge it, like every number cell: 0.1 s, Shift 1 s. (No separate nudge buttons.)
+  time.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') time.blur();
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const d = (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 1 : 0.1);
+      set({ t: Math.max(0, Math.min(length, Math.round((a.t + d) * 100) / 100)) });
+    }
+  });
+  time.title = 'Arrow keys nudge it by 0.1 s (Shift: 1 s)';
   const sec = a.to === 'ruler' ? m.sectionAt(room, a.t) : null;
   out.push(section('Moment',
-    el('div', { class: 'an-timebar' }, el('label', { class: 'tf-cell an-cell' }, el('span', {}, 'At'), time), nudge(-1), nudge(-0.1), nudge(0.1), nudge(1)),
+    el('div', { class: 'an-timebar' }, el('label', { class: 'tf-cell an-cell' }, el('span', {}, 'At'), time)),
     scrub(R, a, rec, length, (t) => set({ t })),
     el('p', { class: 'pn-note' }, a.to === 'ruler' ? `On the song at ${fmt(a.t)}${sec ? `, in ${sec.name}` : ''}.` : `On "${m.headline(rec, 26)}" at ${fmt(a.t)}${rec?.at != null ? ` (song ${fmt(rec.at + a.t)})` : ''}. It moves with the recording.`),
     row(btn('Set to the playhead', () => set({ t: Math.round(Math.min(length, playhead(a.to)) * 100) / 100 }), { ic: 'marker' }),

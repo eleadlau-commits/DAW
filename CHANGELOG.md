@@ -1,0 +1,59 @@
+# Changelog
+
+Every version of Ripple, newest first. The app shows the same list from the version mark on Home
+(app/features/home/changes.js). Each merged change raises `version` in app/app.json and adds an entry
+to both. Release tags are `v<version>`; CI's `build-N` tags count builds.
+
+## 0.12.0 (2026-12-09)
+- The room's top bar runs the full width, with both rails beneath it; Back to all songs is on the top bar.
+- An arrow at the top of the panel rail folds it; the top bar's hide-panels button is gone (P still hides them).
+- Home's floor line curves along the same arc the panes glide on.
+- Each pane's edge shows its own glass colour (grey for clear glass, the song's colour when it has one), not teal.
+- Menus, account and settings are frosted glass like the panes, with grey text.
+- One type system: Instrument Sans everywhere, lyrics included, on one scale of sizes.
+
+## 0.11.1 (2026-12-09)
+- Fixed: the folded panel rail showed the word "null" under its last icon.
+- Fixed: a panel opened from the folded rail slid under the top bar.
+
+## 0.11.0 (2026-12-09)
+- The panel column folds to icons from its own edge (double-click it, or drag it narrow); no separate button.
+- Folded, each icon opens just its own panel beside the rail.
+- Every panel tab shows its close mark, so the Timeline and others can be closed (middle-click works too).
+- Room files are now .ripple files; older .briktion files still open.
+- No separate rotate tool: whatever is selected has a small round handle above it to turn it. Exact angles are in Transform.
+- The tool rail and the panel rail share one look.
+
+## 0.10.0 (2026-12-09)
+- Each pane's draft plays from its very edge: a triangle 20% down, its line as long as the draft.
+- A song with no draft shows a grey triangle and a line fading out halfway.
+- The row glides along a curvier arc.
+- Versions are marked: this list, and a prompt to reload when a new version arrives.
+
+## 0.9.0 (2026-12-09)
+- New logo: a five-stroke mark, a new wordmark and new app icons.
+
+## 0.8.0 (2026-12-09)
+- Panes turn left so titles face you; a click pulls a pane out over the others.
+- Repeated controls removed from rooms (one place for each thing).
+
+## 0.7.0 (2026-12-09)
+- Room panels as tabs that dock or float, workspaces, and the Anchors, Timeline, Versions and History panels.
+
+## 0.6.0 (2026-12-09)
+- One panel per job in rooms, comments on the canvas in layers, recordings as simple lines, a top bar for the song only.
+
+## 0.5.0 (2026-12-09)
+- Glass to the top of the window, CD-like hover, a smoother row with a scroll bar, sharp room zoom.
+
+## 0.4.0 (2026-12-09)
+- Home as glass blinds; rooms in glass.
+
+## 0.3.0 (2026-12-09)
+- The misty glass look, light by default.
+
+## 0.2.0 (2026-12-08)
+- Ripple: flowstate. Rooms with a time scale, anchored lyrics, stacked takes and comment layers.
+
+## 0.1.0 (2026-12-08)
+- The first version, with shared songs.

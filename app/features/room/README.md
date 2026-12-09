@@ -20,10 +20,14 @@ One song's workspace, full screen (`app.shell.showScreen('room', …)`, `#song-<
   (the song's time) or on a strip (a moment of that recording, so it moves with it); drop it in
   empty space to let go. A hung box keeps its offset in the anchor's own frame, so it follows when
   the line or strip moves or turns, and lights up while that moment plays.
-- **Rotate tool** (`rotate.js`): a dial on the pivot (clicks onto 15° steps; Shift for none; Alt for
-  tenths), an exact angle field, ±15/±1/±0.1 nudges, pivot choice, and a shelf of odd angles
-  (Dutch 12°, Earth tilt 23.4°, Golden 61.8°, Golden angle 137.5°…, Surprise). `[` and `]` nudge.
-- **Workbench** (`workbench.js`): panels in tab groups that dock on the right (stacked), along the
+- **Turning** (`rotate.js`) is part of the selection tool, as in a design app: whatever is
+  selected gets a round handle on a stalk above it; drag it to turn (clicks onto 15° steps; Shift for
+  none; Alt for tenths; wheel for 1°). `[` and `]` nudge. Exact angles go in the Transform panel.
+  There is no separate rotate tool.
+- **Workbench** (`workbench.js`): the right-hand column folds to a rail of icons from its own left
+  edge (double-click it, or drag it narrow; drag or double-click again to open). Folded, each icon
+  opens only its own panel beside the rail (Esc or a click elsewhere puts it away). Every tab shows
+  its close mark; middle-click closes too. Panels in tab groups that dock on the right (stacked), along the
   bottom (side by side), or float as small windows (move by the title bar, resize at the corner).
   Drag a tab onto another group's tabs to join it, onto a dock for a group of its own there, or
   anywhere else to float it; drag a floating window onto a dock to dock it. Workspaces (Essentials,

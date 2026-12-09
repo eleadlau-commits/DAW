@@ -1,4 +1,4 @@
-// Room files: a song's whole room as one .briktion file, recordings and pictures included.
+// Room files: a song's whole room as one .ripple file (older .briktion files still open), recordings and pictures included.
 // Adds "Save as file" to an open room's top bar and "Open a room file" to the menu.
 // Offers `roomfile`: text(roomId) → { name, title, text } (the room as .briktion text, files included).
 // Saved data: none.
@@ -66,7 +66,7 @@ export default class RoomFile extends Feature {
     if (bundle.format !== 'briktion/1') return bundle;
     const w = this.m.M.mend({ format: 1, rooms: [bundle.room], items: bundle.items, links: bundle.links });
     const room = w.rooms.find((r) => r.id === bundle.room.id);
-    return { ...bundle, format: 'briktion/2', room, items: w.items.filter((i) => i.room === room.id), links: w.links.filter((l) => l.room === room.id), comments: w.comments.filter((c) => c.room === room.id) };
+    return { ...bundle, format: 'ripple/2', room, items: w.items.filter((i) => i.room === room.id), links: w.links.filter((l) => l.room === room.id), comments: w.comments.filter((c) => c.room === room.id) };
   }
 
   async adopt(bundle) {

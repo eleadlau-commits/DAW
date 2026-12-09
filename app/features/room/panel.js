@@ -62,7 +62,7 @@ function songPanel(R, room) {
   const body = [];
   body.push(section('Title', el('input', { class: 'pn-input pn-big', value: room.title, maxlength: '120', onchange: (e) => m.renameRoom(id, e.target.value) })));
   body.push(section('Tags', tagEditor(R, room)));
-  body.push(...sectionsList(R, room));
+  // Sections are edited where they are: on the time scale and in the Timeline panel.
 
   const f = room.finished;
   const s = R.player?.state;
@@ -133,22 +133,6 @@ function markerPanel(R, k) {
     el('div', { class: 'pn-chips' }, ...(m.method(R.room.method)?.suggest || ['Verse', 'Chorus', 'Bridge']).map((n) => el('button', { type: 'button', class: `pn-chip${n === k.name ? ' on' : ''}`, onclick: () => m.updateMarker(id, k.id, { name: n }) }, n))),
     row(btn('Play from here', () => R.player?.playSong(id, k.t), { ic: 'play' }), btn('Remove', () => { m.removeMarker(id, k.id); R.select(null); }, { ic: 'trash', cls: 'danger' })))];
   return { head, body };
-}
-
-// The song's sections as an editable list (the Timeline panel shows it).
-export function sectionsList(R, room) {
-  const m = R.m;
-  const id = room.id;
-  const body = [];
-  const marks = room.markers.map((k) => el('div', { class: 'pn-mk' },
-    el('i', { class: 'pn-mkdot' }),
-    el('input', { class: 'pn-input', value: k.name, 'aria-label': 'Section name', onchange: (e) => m.updateMarker(id, k.id, { name: e.target.value }) }),
-    el('input', { class: 'pn-input pn-time', value: mmss(k.t), 'aria-label': 'Starts at', onchange: (e) => { const t = parseTime(e.target.value, true); if (t != null) m.updateMarker(id, k.id, { t }); } }),
-    iconBtn('trash', 'Remove this section', () => m.removeMarker(id, k.id))));
-  body.push(section('Sections', el('div', { class: 'pn-list' }, marks.length ? marks : el('p', { class: 'pn-note' }, 'No sections yet. Double-click the time scale to add one.')),
-    btn('Add a section at the playhead', () => { const s = R.player?.state; const t = s?.mode === 'song' && s.roomId === id ? s.t : 0; const k = m.addMarker(id, Math.round(t), R.nextSectionName(t)); if (k) R.select({ type: 'marker', id: k.id }); }, { ic: 'marker' })));
-
-  return body;
 }
 
 // ---- An item ----

@@ -24,7 +24,7 @@ lose a box: deleting what it hangs on re-hangs it or frees it in place · every 
 | `player` | Web Audio: the song's timeline, one recording or file, waveforms | material | service `player` |
 | `seed-to-song` | The first, general method (as data) and the sample song | material | adds to `methods` |
 | `recorder` | Voice memos from the microphone | | service `recorder` |
-| `room` | A song's workspace: canvas, time scale, strips, boxes, pins, rotate tool, panels in tab groups that dock or float, workspaces, anchors, timeline, comments on the canvas | material (player, recorder, seed-to-song) | service `room`; slot `room.tools` |
+| `room` | A song's workspace: canvas, time scale, strips, boxes, pins, a turn handle on the selection, panels in tab groups that dock or float, workspaces, anchors, timeline, comments on the canvas | material (player, recorder, seed-to-song) | service `room`; slot `room.tools` |
 | `home` | The songs as glass blinds (spring motion), Unsorted first, Add a song last, quick capture | material (room, player, recorder) | adds to `views`, `settings` |
 | `roomfile` | Save a room as a `.briktion` file (format 2) and open one (1 or 2) | material (room) | service `roomfile`; adds to `room.tools`, `header.buttons` |
 | `lite` | "Open in Lite": hands the room to Ripple Lite (the arrangement DAW, `Ripple-DAW` repo) in a new tab (web only) | material (roomfile, room) | adds to `room.tools`, `settings` |
@@ -39,3 +39,7 @@ lose a box: deleting what it hangs on re-hangs it or frees it in place · every 
    with `this.storage.once(...)`. The app's `id` (`briktion`) and `native.appId` never change.
 5. Run `python build.py test` and fix everything before handing over.
 6. Branches are `claude/<what>`; never push straight to `main`.
+7. **Mark every version.** Each change that will be merged raises `version` in `app/app.json`
+   (minor for features, patch for fixes) and adds an entry, newest first, to both
+   `app/features/home/changes.js` (shown from the version mark on Home) and `CHANGELOG.md`. The newest
+   entry's version must match app.json. After merging, tag the merge commit `v<version>`.

@@ -1,7 +1,12 @@
 import { test, assert } from 'folio/testing';
-import { logShare, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf } from '../blinds.js';
+import { lineLength, LINE_TOP, logShare, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf, arc, pullPath } from '../blinds.js';
 
 test('length on a log scale', () => {
+  // The play-line: starts 20% down, never runs off the pane, longer for longer songs.
+  assert.equal(LINE_TOP, 0.2);
+  assert.ok(lineLength(0) > 0 && lineLength(5) === lineLength(10));
+  assert.ok(lineLength(60) < lineLength(180) && lineLength(180) < lineLength(360));
+  assert.ok(LINE_TOP + lineLength(36000) <= 0.95);
   assert.equal(logShare(0), 0);
   assert.equal(logShare(600), 1);
   assert.equal(logShare(6000), 1);
@@ -30,7 +35,16 @@ test('a spring settles on its target without running away', () => {
 
 test('a hovered pane slides out a little, and the scroll bar maps both ways', () => {
   assert.equal(slideOut(0, 400), 0);
-  assert.ok(slideOut(1, 400) > 0 && slideOut(1, 400) < 400 * 0.3);
+  assert.ok(slideOut(1, 400) < 0 && slideOut(1, 400) > -400 * 0.3);
+  // The arc: the middle is nearest, the sides bend away, evenly both ways, and it never turns back.
+  assert.deepEqual(arc(0, 1000), { x: 0, z: -0 });
+  assert.ok(arc(300, 1000).z < 0 && Math.abs(arc(300, 1000).z - arc(-300, 1000).z) < 1e-9);
+  assert.ok(arc(3000, 1000).x > arc(1500, 1000).x && arc(1500, 1000).x > arc(1000, 1000).x);
+  // The pull: slides out first, then turns and settles with nothing left along its face.
+  assert.ok(pullPath(0.3).along < 0 && pullPath(0.3).turn < 0.2);
+  assert.equal(pullPath(0).along, -0);
+  assert.equal(pullPath(1).turn, 1);
+  assert.ok(Math.abs(pullPath(1).along) < 1e-9 && pullPath(1).move === 1);
   assert.equal(shareOf(0, 5), 0);
   assert.equal(shareOf(4, 5), 1);
   assert.equal(shareOf(9, 5), 1);
@@ -48,7 +62,7 @@ test('a thrown row rests on a pane ahead of where it was let go', () => {
 test('slat angles: at rest, swinging, pulled out', () => {
   assert.equal(slatAngle(), 58);
   assert.ok(slatAngle({ swing: 1 }) < 58);
-  assert.equal(slatAngle({ pulled: 1 }), 32);
+  assert.equal(slatAngle({ pulled: 1 }), 20);
   assert.equal(parting(3, 3, 1, 100), 0);
   assert.ok(parting(4, 3, 1, 100) > 0 && parting(2, 3, 1, 100) < 0);
   assert.ok(gapFor(1, 400) < gapFor(0, 400));

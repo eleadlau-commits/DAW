@@ -14,8 +14,9 @@ html[data-skin="panes"] {
   /* Glass, as one recipe used everywhere (Home's panes, the room's panels and boxes). */
   --glass-face: linear-gradient(90deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .2) 10%, rgba(244, 248, 248, .16) 50%, rgba(255, 255, 255, .3) 88%, rgba(255, 255, 255, .55));
   /* The rim: a bright far edge, the sheet's green-grey thickness along the near edge, a lit top. */
-  --glass-rim: inset 1px 0 0 rgba(255, 255, 255, .96), inset 3px 0 0 rgba(178, 208, 201, .28),
-    inset -1px 0 0 rgba(255, 255, 255, .9), inset -5px 0 0 rgba(150, 190, 182, .42), inset -6px 0 0 rgba(84, 112, 112, .22),
+  --edge: #b7c0c6; /* the glass's own colour, seen in its thickness (a plain grey); a coloured pane sets its own */
+  --glass-rim: inset 1px 0 0 rgba(255, 255, 255, .96), inset 3px 0 0 color-mix(in srgb, var(--edge) 32%, transparent),
+    inset -1px 0 0 rgba(255, 255, 255, .9), inset -5px 0 0 color-mix(in srgb, var(--edge) 48%, transparent), inset -6px 0 0 color-mix(in srgb, var(--edge) 30%, rgba(42, 48, 55, .2)),
     inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 -1px 0 rgba(84, 104, 104, .2);
   --frost: rgba(248, 250, 251, .9);
   --spring: cubic-bezier(.22, .8, .24, 1);
@@ -44,33 +45,27 @@ html[data-skin="panes"] {
   background: rgba(255, 255, 255, .5); border: 1px solid var(--pane-line); color: var(--muted); transition: background .2s, border-color .2s; }
 .hm-find:focus-within { background: rgba(255, 255, 255, .9); border-color: rgba(42, 48, 55, .3); color: var(--text); }
 .hm-search { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); font: 14px var(--font); }
-.hm-brand { margin-left: 14px; display: flex; align-items: center; }
+.hm-brand { margin-left: 14px; display: flex; align-items: center; position: relative; }
+/* The version mark: small, under the wordmark; opens What's new. */
+.hm-brand .hm-ver { position: absolute; right: 0; top: 100%; margin-top: 4px; border: 0; background: none; padding: 2px 0; cursor: pointer;
+  font: 500 10px/1 var(--font); letter-spacing: .08em; color: var(--muted); opacity: .75; }
+.hm-brand .hm-ver:hover { opacity: 1; color: var(--text); }
+.hm-news-now { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.hm-news-v { padding: 10px 0; border-top: 1px solid var(--line, rgba(42, 48, 55, .1)); }
+.hm-news-v h3 { margin: 0 0 6px; display: flex; gap: 10px; align-items: baseline; font-size: 13px; }
+.hm-news-v h3 small { color: var(--muted); font-weight: 400; }
+.hm-news-v.now h3 b::after { content: ' · this one'; color: var(--muted); font-weight: 400; }
+.hm-news-v ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: var(--text-2, var(--text)); }
+.hm-news .dialog-content { max-height: 70vh; overflow: auto; }
 
-/* The mark and wordmark (logo.js): one pane, one shift. Every length is a fraction of the type
-   size (1em = --ts), so the lockup scales as one piece. Colour is the text colour only. */
-.rp-logo { --pane-x: .02em; --pane-w: .36em; --shift: .07em; --edge: calc(var(--pane-x) + var(--pane-w));
-  display: inline-flex; color: var(--text); font-size: var(--ts, 34px); line-height: 1; }
-.rp-wordmark { flex-direction: column; align-items: flex-start; gap: .1em; }
-.rp-wm-word, .rp-mark { font-family: 'Ripple Mark', var(--font); font-weight: 560; font-stretch: 116%; letter-spacing: -.012em; white-space: nowrap; }
-/* The real R keeps its width but is drawn by ::before, hidden where the pane stands. */
-.rp-gr { position: relative; display: inline-block; color: transparent; }
-.rp-gr::before { content: 'R'; position: absolute; inset: 0; color: var(--text);
-  -webkit-mask-image: linear-gradient(90deg, transparent var(--edge), #000 var(--edge));
-          mask-image: linear-gradient(90deg, transparent var(--edge), #000 var(--edge)); }
-/* The pane: a faint sheet with one bright edge. Behind it the R moves right by --shift and softens. */
-.rp-gr-pane { position: absolute; top: -.12em; bottom: -.06em; left: var(--pane-x); width: var(--pane-w); overflow: hidden;
-  background: color-mix(in srgb, var(--text) 3.5%, transparent); box-shadow: inset calc(-1 * max(1px, .01em)) 0 0 color-mix(in srgb, var(--text) 14%, transparent);
-  border-left: max(1px, .016em) solid color-mix(in srgb, var(--text) 60%, transparent); box-sizing: border-box; }
-.rp-gr-pane::before { content: attr(data-l); position: absolute; top: .12em; left: calc(var(--shift) - var(--pane-x) - max(1px, .016em));
-  color: var(--text); opacity: .72; filter: blur(.006em); }
-/* The descriptor hangs from the pane's left edge. */
-.rp-wm-sub { font-family: var(--font-display); font-style: italic; font-size: .36em; font-weight: 400; letter-spacing: .06em;
-  color: var(--text-2, var(--muted)); margin-left: calc(var(--pane-x) / .36); line-height: 1; }
+/* The mark and wordmark (logo.js) are inline SVG drawn in the text colour. */
+.rp-logo { display: inline-flex; color: var(--text); line-height: 0; }
+.rp-wm, .rp-mk { display: block; }
 
 /* ---- The row ---- */
 .hm-scene { position: absolute; inset: 0; cursor: grab; touch-action: pan-y; }
 .hm-scene.dragging { cursor: grabbing; }
-.hm-floor { position: absolute; left: 0; right: 0; top: var(--floor); height: 1px; background: linear-gradient(90deg, transparent, rgba(42, 48, 55, .1) 20%, rgba(42, 48, 55, .1) 80%, transparent); }
+.hm-floor { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; color: rgba(42, 48, 55, .16); }
 .hm-row { position: absolute; inset: 0; }
 .hm-pane {
   position: absolute; left: calc(50% - var(--PW) / 2); top: calc(var(--floor) - var(--H)); width: var(--PW); height: var(--H);
@@ -87,6 +82,12 @@ html[data-skin="panes"] {
 /* One soft reflection of the light across the sheet. */
 .hm-glass::before { content: ''; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(108deg, transparent 20%, rgba(255, 255, 255, .26) 28%, transparent 37%, transparent 64%, rgba(255, 255, 255, .1) 71%, transparent 78%); }
+/* Each pane draws its rim with its own glass colour (a custom property resolves where it is set,
+   so the rim is set again here, after --edge). Clear glass: a plain grey thickness, not teal. */
+.hm-pane { --edge: #b7c0c6; --glass-rim: inset 1px 0 0 rgba(255, 255, 255, .96), inset 3px 0 0 color-mix(in srgb, var(--edge) 32%, transparent),
+    inset -1px 0 0 rgba(255, 255, 255, .9), inset -5px 0 0 color-mix(in srgb, var(--edge) 48%, transparent), inset -6px 0 0 color-mix(in srgb, var(--edge) 30%, rgba(42, 48, 55, .2)),
+    inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 -1px 0 rgba(84, 104, 104, .2); }
+.hm-pane.tinted { --edge: var(--tint); } /* a coloured song: its own colour */
 .hm-pane.tinted .hm-glass { background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 30%, rgba(255, 255, 255, .5)), color-mix(in srgb, var(--tint) 14%, rgba(255, 255, 255, .14)) 14%, color-mix(in srgb, var(--tint) 10%, rgba(255, 255, 255, .1)) 60%, color-mix(in srgb, var(--tint) 18%, rgba(255, 255, 255, .22))); }
 /* Pulled out, the sheet frosts so what is written on it reads clearly. */
 .hm-pane.pulled .hm-glass { background: var(--frost); backdrop-filter: blur(18px) saturate(1.15); box-shadow: var(--glass-rim), 0 40px 90px -30px rgba(42, 48, 55, .28); }
@@ -98,19 +99,23 @@ html[data-skin="panes"] {
 .hm-pane.tinted .hm-name { color: color-mix(in srgb, var(--tint) 50%, var(--text)); }
 .hm-pane.t-unsorted .hm-name { color: var(--muted); }
 
-/* Length and the draft: a line on the right edge with a triangle on top. */
-.hm-pin { position: absolute; right: 16px; top: 180px; bottom: 26px; width: 24px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; }
-.hm-line { position: relative; width: 1.5px; height: var(--h); background: linear-gradient(0deg, rgba(42, 48, 55, .08), rgba(42, 48, 55, .5)); transition: background .3s; }
-.hm-pane.tinted .hm-line { background: linear-gradient(0deg, color-mix(in srgb, var(--tint) 15%, transparent), var(--tint)); }
-.hm-pin small { font-size: 10px; letter-spacing: .08em; color: var(--muted); writing-mode: vertical-rl; transform: rotate(180deg); }
-.hm-play { position: absolute; left: 50%; top: -26px; width: 26px; height: 26px; margin-left: -13px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+/* The draft, on the pane's very edge: a triangle 20% down and a line beneath it as long as the
+   song. Outside the glass (which clips), centred on the left edge. */
+.hm-pin { position: absolute; left: 0; top: var(--top); height: var(--h); width: 0; z-index: 2; pointer-events: none; }
+.hm-line { position: absolute; left: -0.75px; top: 0; bottom: 0; width: 1.5px; background: linear-gradient(180deg, rgba(42, 48, 55, .6), rgba(42, 48, 55, .14)); transition: background .3s; }
+.hm-pane.tinted .hm-line { background: linear-gradient(180deg, var(--tint), color-mix(in srgb, var(--tint) 20%, transparent)); }
+.hm-pin.no-draft .hm-line { background: linear-gradient(180deg, rgba(42, 48, 55, .34), rgba(42, 48, 55, 0)); }
+.hm-pin small { position: absolute; left: 7px; bottom: 0; font-size: 10px; letter-spacing: .08em; color: var(--muted); writing-mode: vertical-rl; transform: rotate(180deg); }
+.hm-play { position: absolute; left: -13px; top: -30px; width: 26px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; pointer-events: auto; }
 .hm-play::before { content: ''; width: 11px; height: 13px; background: var(--text); clip-path: polygon(0 0, 100% 50%, 0 100%); transition: transform .2s var(--spring); }
 .hm-pane.tinted .hm-play::before { background: color-mix(in srgb, var(--tint) 55%, var(--text)); }
-.hm-play:hover::before { transform: scale(1.18); }
+.hm-play:hover:not(:disabled)::before { transform: scale(1.18); }
+.hm-play:disabled { cursor: default; }
+.hm-pin.no-draft .hm-play::before { background: rgba(42, 48, 55, .3); }
 .hm-play.on::before { clip-path: polygon(0 0, 35% 0, 35% 100%, 0 100%, 0 0, 65% 0, 100% 0, 100% 100%, 65% 100%, 65% 0); }
 
 /* The face: only on a pulled pane. Its parts arrive one after another. */
-.hm-face { position: absolute; left: 46px; right: 52px; top: 150px; bottom: 30px; display: flex; flex-direction: column; gap: 18px; pointer-events: none; }
+.hm-face { position: absolute; left: 48px; right: 22px; top: 150px; bottom: 30px; display: flex; flex-direction: column; gap: 18px; pointer-events: none; }
 /* Every pane shows what is on it faintly, like writing seen through glass; pulled out, it reads
    clearly and its controls appear. */
 .hm-face > * { opacity: .3; transition: opacity .3s ease, transform .35s var(--spring); }
@@ -124,7 +129,7 @@ html[data-skin="panes"] {
 .hm-pane.pulled .hm-face > :nth-child(5) { transition-delay: .36s; }
 .hm-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .hm-tag { font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; padding: 4px 8px; border-radius: 3px; color: color-mix(in srgb, var(--tc) 70%, var(--text)); background: color-mix(in srgb, var(--tc) 12%, transparent); }
-.hm-lines p { margin: 0 0 4px; font: italic 17px/1.4 var(--font-display); color: var(--text-2); }
+.hm-lines p { margin: 0 0 4px; font: var(--fs-l)/1.5 var(--font); color: var(--text-2); }
 .hm-mini { flex: 1; min-height: 80px; position: relative; border-top: 1px solid var(--pane-line); border-bottom: 1px solid var(--pane-line); padding: 10px 0; }
 .hm-mini > svg.rp-mini { width: 100%; height: 100%; stroke: none; fill: none; }
 .hm-mini.hm-empty { display: grid; place-items: center; color: var(--muted); font-size: 12px; letter-spacing: .1em; }
@@ -196,7 +201,7 @@ html[data-skin="panes"] {
   .hm-top { flex-wrap: wrap; padding: 12px 14px; }
   .hm-find { order: 3; width: 100%; margin: 0; }
   .hm-brand { margin-left: auto; }
-  .hm-face { left: 40px; right: 44px; }
+  .hm-face { left: 42px; right: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hm-face > *, .hm-info-line { transition: none !important; animation: none !important; }
@@ -223,3 +228,28 @@ html[data-skin="panes"] .menu-avatar { background: rgba(255, 255, 255, .7); colo
 html[data-skin="panes"] .menu-who b { font-weight: 600; letter-spacing: .02em; }
 html[data-skin="panes"] .settings-section .sub-head, html[data-skin="panes"] .settings-section > h3 { font-family: var(--font); font-size: 11.5px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: var(--text-2); }
 html[data-skin="panes"] .hm-dens input[type="range"] { accent-color: var(--text); }
+
+/* ---- Menus, account and settings as glass (E, 2026-12-09) ----
+   The same sheet as the panes: see-through frosted glass with its rim, the screen behind softened
+   rather than dimmed, and text in the glass's own greys instead of ink black. Primary buttons are
+   smoked glass, not solid ink. */
+html[data-skin="panes"] .menu-drawer, html[data-skin="panes"] dialog.dialog-box, html[data-skin="panes"] dialog.dialog-full .dialog-body {
+  --text: #3f484f; --text-2: #5d676e; --muted: #8b949a; color: var(--text); }
+html[data-skin="panes"] dialog::backdrop, html[data-skin="panes"] .menu-drawer::backdrop { background: rgba(226, 231, 234, .35); backdrop-filter: blur(10px) saturate(1.05); }
+html[data-skin="panes"] .menu-panel, html[data-skin="panes"] dialog.dialog-box, html[data-skin="panes"] dialog.dialog-full .dialog-body {
+  background: var(--glass-face), rgba(240, 244, 246, .72); backdrop-filter: blur(22px) saturate(1.15);
+  box-shadow: var(--glass-rim), 0 34px 90px -30px rgba(42, 48, 55, .3); border: 0; border-radius: 2px; }
+html[data-skin="panes"] .menu-panel { border-radius: 0; }
+html[data-skin="panes"] .menu-row { color: var(--text-2); }
+html[data-skin="panes"] .menu-row svg { color: var(--muted); }
+html[data-skin="panes"] .menu-row:hover { background: rgba(255, 255, 255, .35); color: var(--text); }
+html[data-skin="panes"] .menu-row + .menu-row, html[data-skin="panes"] .menu-top { border-color: rgba(42, 48, 55, .07); }
+html[data-skin="panes"] .dialog-head h2 { color: var(--text-2); }
+html[data-skin="panes"] .btn { background: rgba(255, 255, 255, .38); border-color: rgba(42, 48, 55, .1); color: var(--text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7); }
+html[data-skin="panes"] .btn.primary { background: rgba(52, 60, 67, .82); border-color: rgba(52, 60, 67, .2); color: #f1f4f5; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14); backdrop-filter: blur(6px); }
+html[data-skin="panes"] .btn.primary:hover { background: rgba(52, 60, 67, .9); }
+html[data-skin="panes"] :is(.menu-drawer, dialog) :is(input:not([type="range"]):not([type="radio"]):not([type="checkbox"]), textarea, select) {
+  background: rgba(255, 255, 255, .42); border: 1px solid rgba(42, 48, 55, .1); color: var(--text); }
+html[data-skin="panes"] .seg { background: rgba(255, 255, 255, .3); border-color: rgba(42, 48, 55, .08); }
+html[data-skin="panes"] .seg button[aria-selected="true"] { background: rgba(255, 255, 255, .75); }
+html[data-skin="panes"] .settings-section + .settings-section { border-color: rgba(42, 48, 55, .07); }
