@@ -239,42 +239,15 @@
 .rp-pic:hover .rp-resize, .rp-pic.sel .rp-resize { opacity: .9; }
 
 /* ---- Rotate tool ---- */
-.rt-dial { position: absolute; width: var(--S); height: var(--S); margin: calc(var(--S) / -2) 0 0 calc(var(--S) / -2); z-index: 6; pointer-events: none; }
-.rt-dial svg { width: 100%; height: 100%; overflow: visible; }
-.rt-face { fill: color-mix(in srgb, var(--bg) 35%, transparent); stroke: color-mix(in srgb, var(--accent) 45%, transparent); stroke-width: 1.2; pointer-events: stroke; stroke-opacity: .9; cursor: grab; }
-.rt-ticks line { stroke: color-mix(in srgb, var(--text) 35%, transparent); stroke-width: 1; }
-.rt-ticks line.maj { stroke: color-mix(in srgb, var(--text) 60%, transparent); }
-.rt-ticks line.big { stroke: var(--accent); stroke-width: 1.6; }
-.rt-num { fill: var(--muted); font-size: 10px; text-anchor: middle; font-family: var(--font); }
-.rt-arm { stroke: var(--accent); stroke-width: 2; }
-.rt-ghost { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 3 3; opacity: 0; }
-.rt-dial.turning .rt-ghost { opacity: 1; }
-.rt-arc { fill: color-mix(in srgb, var(--accent) 18%, transparent); stroke: var(--accent); stroke-width: 1; }
-.rt-hub { fill: var(--accent); }
-.rt-handle { fill: var(--accent); stroke: var(--bg); stroke-width: 3; cursor: grab; pointer-events: all; filter: drop-shadow(0 0 8px var(--accent)); }
-.rt-handle:hover { r: 13; }
-.rt-readout { position: absolute; left: 50%; top: calc(50% + 18px); transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
-  padding: 2px 8px; border-radius: 6px; background: var(--surface); color: var(--accent); border: 1px solid var(--line); }
-.rt-bar {
-  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 7; width: min(860px, calc(100% - 24px));
-  padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: blur(18px);
-  border: 1px solid var(--glass-edge); box-shadow: var(--shadow-lg); display: flex; flex-direction: column; gap: 8px; font-size: 12.5px;
-}
-.rt-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.rt-title { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--accent); }
-.rt-angle { display: flex; align-items: center; gap: 2px; flex: none; }
-.rt-n { height: 28px; min-width: 32px; padding: 0 6px; border-radius: 7px; border: 1px solid var(--line); background: var(--glass); cursor: pointer; font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--text-2); }
-.rt-n:hover { color: var(--text); border-color: var(--accent); }
-.rp-room .rt-input { flex: none; width: 84px !important; min-width: 0; padding: 0; height: 30px; text-align: center; border-radius: 8px; border: 1px solid var(--accent); background: var(--bg); color: var(--text); font: 600 15px var(--font); font-variant-numeric: tabular-nums; margin: 0 4px; }
-.rt-seg { display: flex; align-items: center; gap: 2px; color: var(--muted); }
-.rt-seg > span { margin-right: 4px; }
-.rt-seg button { height: 26px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--line); background: transparent; cursor: pointer; color: var(--text-2); font-size: 11.5px; }
-.rt-seg button.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
-.rt-done { margin-left: auto; height: 30px; padding: 0 14px; border-radius: 8px; border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 600; cursor: pointer; }
-.rt-presets { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
-.rt-chip { flex: none; display: flex; align-items: baseline; gap: 5px; height: 26px; padding: 0 9px; border-radius: 13px; border: 1px solid var(--line); background: var(--glass); cursor: pointer; color: var(--text-2); font-size: 11.5px; }
-.rt-chip b { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
-.rt-chip:hover { border-color: var(--accent); color: var(--text); }
+.rt-turn { position: absolute; width: 0; height: 0; z-index: 6; pointer-events: none; transform: rotate(var(--a, 0deg)); }
+.rt-stalk { position: absolute; left: -.5px; bottom: 0; width: 1px; height: calc(var(--reach, 40px) - 7px); background: color-mix(in srgb, var(--accent) 70%, transparent); }
+.rt-knob { position: absolute; left: -7px; top: calc(-1 * var(--reach, 40px) - 7px); width: 14px; height: 14px; padding: 0; border-radius: 50%; border: 1.5px solid var(--accent); background: var(--bg, #fff);
+  cursor: grab; pointer-events: auto; box-shadow: 0 1px 4px rgba(42, 48, 55, .25); }
+.rt-knob:hover, .rt-turn.turning .rt-knob { background: var(--accent); }
+.rt-turn.turning .rt-knob { cursor: grabbing; }
+.rt-readout { position: absolute; left: 12px; top: calc(-1 * var(--reach, 40px) - 9px); white-space: nowrap; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+  padding: 2px 6px; background: var(--text); color: var(--bg); opacity: 0; transition: opacity .15s; transform: rotate(calc(-1 * var(--a, 0deg))); transform-origin: 0 50%; }
+.rt-turn.turning .rt-readout, .rt-knob:hover + .rt-readout { opacity: 1; }
 
 /* ---- Inspector panel ---- */
 .rp-panel { border-left: 1px solid var(--line); background: var(--bg-2); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; transition: opacity .2s; }
@@ -420,7 +393,6 @@ select.pn-input { appearance: auto; }
   .rp-title { font-size: 17px; }
   .rp-hist .rp-zoom, .rp-hist .rp-tb:nth-of-type(n+3) { display: none; }
   .rp-options { display: none; }
-  .rt-bar { bottom: calc(10px + env(safe-area-inset-bottom)); }
   .rt-seg > span { display: none; }
   .rp-fab { display: grid; place-items: center; position: absolute; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 6; width: 50px; height: 50px; border-radius: 50%;
     border: 1px solid var(--glass-edge); background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(12px); box-shadow: var(--shadow-lg); color: var(--text); }
@@ -473,7 +445,6 @@ html[data-skin="panes"] .pn-input, html[data-skin="panes"] .pn-btn, html[data-sk
 html[data-skin="panes"] .pn-layers, html[data-skin="panes"] .pn-final { border-radius: 4px; }
 html[data-skin="panes"] .pn-input, html[data-skin="panes"] .pn-text, html[data-skin="panes"] .pn-c, html[data-skin="panes"] .pn-cadd, html[data-skin="panes"] .pn-final, html[data-skin="panes"] .pn-layers { background: rgba(255, 255, 255, .7); }
 html[data-skin="panes"] .pn-play { color: #fff; }
-html[data-skin="panes"] .rt-bar { border-radius: 4px; background: rgba(243, 245, 246, .92); }
 html[data-skin="panes"] .rt-face { fill: rgba(255, 255, 255, .35); }
 html[data-skin="panes"] .rt-handle { stroke: #fff; filter: none; }
 html[data-skin="panes"] .rt-input { background: #fff; }
@@ -766,7 +737,18 @@ html[data-skin="panes"] .rp-room .pn-btn.primary:hover { background: color-mix(i
 /* ===== Workbench (workbench.js): tab groups that dock right or bottom, or float ===== */
 .wb-right { position: relative; width: var(--wb-w, 300px); display: flex; flex-direction: column; min-height: 0; height: 100%; border-left: 1px solid var(--line); background: #eef1f3; }
 .wb-right.empty { width: 0; border: 0; }
-.wb-right.iconic { width: 40px; align-items: center; }
+.wb-right.iconic { width: 40px; align-items: center; position: relative; overflow: visible; }
+/* Folded: one panel opens beside the rail. */
+.wb-fly { position: absolute; right: 100%; top: var(--fly-top, 0); width: var(--wb-w, 300px); max-height: calc(100% - var(--fly-top, 0px) - 8px); min-height: 160px; z-index: 30;
+  display: flex; flex-direction: column; background: var(--panel-bg, #f3f5f7); border: 1px solid var(--line); box-shadow: -12px 16px 40px -18px rgba(42, 48, 55, .35); }
+.wb-flyhead { height: 28px; flex: none; display: flex; align-items: center; gap: 7px; padding: 0 4px 0 10px; border-bottom: 1px solid var(--line); background: #e6e9ec; font-size: 11.5px; }
+.wb-flyhead svg { width: 14px; height: 14px; }
+.wb-flyhead b { flex: 1; font-weight: 600; }
+.wb-flyx { width: 22px; height: 22px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; color: var(--muted); border-radius: 3px; }
+.wb-flyx:hover { background: rgba(42, 48, 55, .08); color: var(--text); }
+.wb-flyx i { width: 9px; height: 9px; background: currentColor; clip-path: polygon(14% 0, 50% 36%, 86% 0, 100% 14%, 64% 50%, 100% 86%, 86% 100%, 50% 64%, 14% 100%, 0 86%, 36% 50%, 0 14%); }
+.wb-fly .wb-body { flex: 1; overflow: auto; }
+.wb-icon.on { background: rgba(42, 48, 55, .1); color: var(--text); }
 .wb-bar { height: 24px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 10px; border-bottom: 1px solid var(--line); background: #e6e9ec; width: 100%; box-sizing: border-box; }
 .wb-right.iconic .wb-bar { padding: 0; justify-content: center; }
 .wb-ws { font-size: 9.5px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
@@ -794,8 +776,8 @@ html[data-skin="panes"] .rp-room .pn-btn.primary:hover { background: color-mix(i
 .wb-tab:hover { color: var(--text); background: rgba(255, 255, 255, .35); }
 .wb-tab.on { background: #f6f7f8; color: var(--text); font-weight: 600; box-shadow: inset 0 2px 0 var(--text); }
 .rp-room .wb-tab svg { width: 13px; height: 13px; }
-.wb-tx { position: absolute; right: 5px; top: 50%; width: 12px; height: 12px; margin-top: -6px; opacity: 0; cursor: pointer; background: currentColor; clip-path: polygon(20% 10%, 50% 40%, 80% 10%, 90% 20%, 60% 50%, 90% 80%, 80% 90%, 50% 60%, 20% 90%, 10% 80%, 40% 50%, 10% 20%); }
-.wb-tab:hover .wb-tx { opacity: .6; }
+.wb-tx { position: absolute; right: 5px; top: 50%; width: 12px; height: 12px; margin-top: -6px; opacity: .28; cursor: pointer; background: currentColor; clip-path: polygon(20% 10%, 50% 40%, 80% 10%, 90% 20%, 60% 50%, 90% 80%, 80% 90%, 50% 60%, 20% 90%, 10% 80%, 40% 50%, 10% 20%); }
+.wb-tab:hover .wb-tx, .wb-tab.on .wb-tx { opacity: .6; } /* always there, so a panel can be seen to close */
 .wb-tx:hover { opacity: 1 !important; }
 .wb-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 2px 0 8px; }
 .wb-dockit { flex: none; width: 30px; border: 0; background: none; cursor: pointer; color: var(--muted); display: grid; place-items: center; }
@@ -896,3 +878,25 @@ html[data-skin="panes"] .rp-room .pn-btn.primary:hover { background: color-mix(i
 }
 .tl-rec, .tl-sec { display: flex; align-items: center; }
 .tl-rec span, .tl-sec span { line-height: 1; }
+
+/* ---- One rail style (E, 2026-12-09: the two rails must look the same) ----
+   The tool rail on the left and the folded panel rail on the right share one look: the panel
+   colour, a hairline edge, flat square buttons of one size, the same hover and "on" shades, and
+   hairlines between groups. Last in the file so it wins over the older rail styles above. */
+.rp-room { --left: 41px; }
+.rp-room .rp-left, html[data-skin="panes"] .rp-room .rp-left, html[data-skin="panes"] .rp-room.tinted .rp-left {
+  gap: 0; padding: 0; background: #eef1f3; backdrop-filter: none; box-shadow: none; border-right: 1px solid var(--line); }
+.rp-room .wb-right.iconic { background: #eef1f3; }
+.rp-left .rp-rail-group, .wb-icons { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; margin: 0; border-top: 0; border-bottom: 1px solid var(--line); width: 100%; }
+.rp-room .rp-left :is(.rp-home, .rp-tb, .rp-add), .rp-room .wb-icon {
+  width: 32px !important; height: 30px !important; padding: 0 !important; border: 0 !important; border-radius: 4px !important; background: none !important;
+  box-shadow: none !important; transform: none !important; display: grid; place-items: center; color: var(--text-2); cursor: pointer; }
+.rp-room .rp-left .rp-home { margin: 6px 0; }
+.rp-room .rp-left :is(.rp-home, .rp-tb, .rp-add) svg, .rp-room .wb-icon svg { width: 17px; height: 17px; }
+.rp-room .rp-left :is(.rp-home, .rp-tb, .rp-add):hover, .rp-room .wb-icon:hover { background: rgba(42, 48, 55, .08) !important; color: var(--text); }
+.rp-room .rp-left .rp-tb.on, .rp-room .wb-icon.on { background: rgba(42, 48, 55, .12) !important; color: var(--text); }
+.rp-room .rp-left .rp-add span { display: none; }
+.rp-room .rp-left .rp-add.rp-rec svg { color: var(--rec); }
+.rp-room .rp-left .rp-home { border-bottom: 0 !important; }
+.rp-left > .rp-home { position: relative; }
+.rp-left > .rp-home::after { content: ''; position: absolute; left: -4px; right: -4px; bottom: -6px; height: 1px; background: var(--line); }

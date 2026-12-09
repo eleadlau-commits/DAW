@@ -76,16 +76,29 @@ export class Workbench {
     this.right.classList.toggle('iconic', L.right.iconic && !this.phone);
     this.right.classList.toggle('empty', !right.length);
     this.right.style.setProperty('--wb-w', `${L.right.w}px`);
-    const collapse = el('button', { type: 'button', class: 'wb-collapse', title: L.right.iconic ? 'Expand the panels' : 'Collapse the panels to icons', 'aria-label': L.right.iconic ? 'Expand the panels' : 'Collapse the panels to icons',
-      onclick: () => { L.right.iconic = !L.right.iconic; this.changed(); } }, el('i', { class: `wb-arrows${L.right.iconic ? ' out' : ''}` }));
+    // The rail collapses from its own left edge, with no separate button: double-click the edge, or
+    // drag it narrow, to fold the panels to icons; double-click or drag it out to open them again.
+    // Folded, each icon opens only its own panel, beside the rail.
+    const grip = el('div', { class: 'wb-grip v', title: L.right.iconic ? 'Drag out or double-click to open the panels' : 'Drag to resize · drag narrow or double-click to fold to icons' });
+    grip.addEventListener('dblclick', () => this.fold(!L.right.iconic));
+    let pull = 0; let raw = null;
+    grip.addEventListener('pointerdown', () => { pull = 0; raw = null; }); // each drag starts fresh
+    this.resizer(grip, (dx) => {
+      if (L.right.iconic) { pull -= dx; if (pull > 60) { pull = 0; this.fold(false); } return; }
+      raw = (raw ?? L.right.w) - dx; // where the edge really is, past the narrowest width
+      if (raw < 170) { raw = null; this.fold(true); return; }
+      L.right.w = Math.max(240, Math.min(560, raw));
+      this.right.style.setProperty('--wb-w', `${L.right.w}px`);
+    });
     if (L.right.iconic && !this.phone) {
-      this.right.replaceChildren(el('div', { class: 'wb-bar' }, collapse),
-        ...right.map((G) => el('div', { class: 'wb-icons' }, G.panels.map((id) => el('button', { type: 'button', class: 'wb-icon', title: this.panels.get(id).title, 'aria-label': this.panels.get(id).title,
-          onclick: () => { L.right.iconic = false; G.active = id; this.changed(); } }, icon(this.panels.get(id).icon))))));
+      this.right.replaceChildren(grip,
+        ...right.map((G) => el('div', { class: 'wb-icons' }, G.panels.map((id) => el('button', { type: 'button', class: `wb-icon${this.fly === id ? ' on' : ''}`, 'data-panel': id,
+          title: this.panels.get(id).title, 'aria-label': this.panels.get(id).title, 'aria-expanded': String(this.fly === id),
+          onclick: (e) => this.openFly(this.fly === id ? null : id, e.currentTarget) }, icon(this.panels.get(id).icon))))),
+        this.flyNode());
     } else {
-      const grip = el('div', { class: 'wb-grip v', title: 'Drag to resize' });
-      this.resizer(grip, (dx) => { L.right.w = Math.max(240, Math.min(560, L.right.w - dx)); this.right.style.setProperty('--wb-w', `${L.right.w}px`); });
-      this.right.replaceChildren(grip, el('div', { class: 'wb-bar' }, el('span', { class: 'wb-ws' }, this.presets[this.ws].label), collapse),
+      this.fly = null;
+      this.right.replaceChildren(grip, el('div', { class: 'wb-bar' }, el('span', { class: 'wb-ws' }, this.presets[this.ws].label)),
         el('div', { class: 'wb-stack' }, right.map((G) => this.group(G, 'right'))));
     }
     this.bottom.classList.toggle('empty', !bottom.length);
@@ -96,6 +109,39 @@ export class Workbench {
     this.floats.replaceChildren(...floats.map((G) => this.group(G, 'float')));
   }
 
+  // Folds the right-hand panels to a rail of icons, or opens them again.
+  fold(on) {
+    this.layout.right.iconic = !!on;
+    this.fly = null;
+    this.changed();
+  }
+
+  // Folded: one panel at a time opens beside the rail, just that panel.
+  openFly(id, from = null) {
+    this.fly = id;
+    this.flyTop = from ? Math.max(0, from.offsetTop - 4) : 0;
+    this.build(); this.draw();
+  }
+
+  flyNode() {
+    const id = this.fly;
+    if (!id || !this.panels.get(id)) return null;
+    const p = this.panels.get(id);
+    const body = el('div', { class: 'wb-body', 'data-panel': id });
+    this.bodies.set(id, body);
+    const node = el('section', { class: 'wb-fly', role: 'dialog', 'aria-label': p.title, style: `--fly-top:${this.flyTop || 0}px` },
+      el('header', { class: 'wb-flyhead' }, icon(p.icon), el('b', {}, p.title),
+        el('button', { type: 'button', class: 'wb-flyx', title: 'Close', 'aria-label': `Close ${p.title}`, onclick: () => this.openFly(null) }, el('i'))),
+      body);
+    if (!this.flyWired) {
+      this.flyWired = true;
+      // A click elsewhere, or Esc, puts it away.
+      document.addEventListener('pointerdown', (e) => { if (this.fly && !e.target.closest('.wb-fly, .wb-icon, dialog, .dk-menu')) this.openFly(null); }, true);
+      document.addEventListener('keydown', (e) => { if (this.fly && e.key === 'Escape') { e.stopPropagation(); this.openFly(null); } }, true);
+    }
+    return node;
+  }
+
   group(G, where) {
     const tabs = G.panels.map((id) => {
       const p = this.panels.get(id);
@@ -103,6 +149,8 @@ export class Workbench {
         icon(p.icon), el('span', {}, p.title),
         el('i', { class: 'wb-tx', title: `Close ${p.title}`, role: 'button', 'aria-label': `Close ${p.title}` }));
       tab.addEventListener('pointerdown', (e) => this.dragTab(e, G, id, tab));
+      // Middle-click closes a tab, as in a browser.
+      tab.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); this.removePanel(G, id); this.changed(); } });
       return tab;
     });
     const body = el('div', { class: 'wb-body', 'data-panel': G.active });
@@ -274,15 +322,22 @@ export class Workbench {
 
   isShown(id) { return !!this.where(id); }
 
-  isOpen(id) { const G = this.where(id); return !!G && G.active === id && !(this.layout.right.iconic && this.layout.right.groups.includes(G)); }
+  isOpen(id) {
+    const G = this.where(id);
+    if (!G) return false;
+    if (this.layout.right.iconic && !this.phone && this.layout.right.groups.includes(G)) return this.fly === id;
+    return G.active === id;
+  }
 
   show(id, on = true) {
     const L = this.layout;
     const G = this.where(id);
     if (!on) { if (G) this.removePanel(G, id); this.changed(); return; }
-    if (G) { G.active = id; if (L.right.groups.includes(G)) L.right.iconic = false; }
-    else if (L.right.groups.length) { const last = L.right.groups[L.right.groups.length - 1]; last.panels.push(id); last.active = id; L.right.iconic = false; }
+    if (G) G.active = id;
+    else if (L.right.groups.length) { const last = L.right.groups[L.right.groups.length - 1]; last.panels.push(id); last.active = id; }
     else L.right.groups.push(newGroup([id]));
+    // Folded to icons: open just that panel beside the rail.
+    if (L.right.iconic && !this.phone && L.right.groups.includes(this.where(id))) { this.save(); this.fly = id; const b = this.right.querySelector(`.wb-icon[data-panel="${id}"]`); this.flyTop = b ? Math.max(0, b.offsetTop - 4) : 0; this.build(); this.draw(); return; }
     this.changed();
     this.right.querySelector(`.wb-tab[data-panel="${id}"]`)?.scrollIntoView({ block: 'nearest' });
   }
@@ -315,7 +370,8 @@ export class Workbench {
     return el('div', { class: 'dk-menu', role: 'menu' },
       el('div', { class: 'dk-mgroup' }, el('small', {}, 'Workspace'),
         Object.entries(this.presets).map(([k, p]) => item(k === this.ws, p.label, () => this.useWorkspace(k))),
-        item(false, `Reset ${this.presets[this.ws].label}`, () => this.resetWorkspace(), null, 'reset')),
+        item(false, `Reset ${this.presets[this.ws].label}`, () => this.resetWorkspace(), null, 'reset'),
+        item(this.layout.right.iconic, 'Fold the panels to icons', () => this.fold(!this.layout.right.iconic))),
       el('div', { class: 'dk-mgroup' }, el('small', {}, 'Panels'),
         [...this.panels.values()].map((p) => item(this.isShown(p.id), p.title, () => this.show(p.id, !this.isShown(p.id)), p.icon))));
   }

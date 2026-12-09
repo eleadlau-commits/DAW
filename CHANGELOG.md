@@ -4,6 +4,14 @@ Every version of Ripple, newest first. The app shows the same list from the vers
 (app/features/home/changes.js). Each merged change raises `version` in app/app.json and adds an entry
 to both. Release tags are `v<version>`; CI's `build-N` tags count builds.
 
+## 0.11.0 (2026-12-09)
+- The panel column folds to icons from its own edge (double-click it, or drag it narrow); no separate button.
+- Folded, each icon opens just its own panel beside the rail.
+- Every panel tab shows its close mark, so the Timeline and others can be closed (middle-click works too).
+- Room files are now .ripple files; older .briktion files still open.
+- No separate rotate tool: whatever is selected has a small round handle above it to turn it. Exact angles are in Transform.
+- The tool rail and the panel rail share one look.
+
 ## 0.10.0 (2026-12-09)
 - Each pane's draft plays from its very edge: a triangle 20% down, its line as long as the draft.
 - A song with no draft shows a grey triangle and a line fading out halfway.
