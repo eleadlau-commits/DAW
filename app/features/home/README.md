@@ -17,6 +17,8 @@ blind, all turned to the left: each pane's left edge, with its title and its dra
   space, puts it back.
 - **Edit.** The Edit button beside the search arranges Home: the front song can be moved left or right (Alt+←/→), renamed in place, or deleted after a confirm. The order is saved ('order'); songs not in it follow in the order they were made. In Edit a click only brings a pane to the front.
 - **Albums** (albums.js). An album is carried by its songs: each has room.album = { id, title, cover? }, so sharing a song brings its album and cover, and an album ends when its last song leaves. On Home it is a solid dark plate (dark comes through albums, light stays with songs in the making) at the place of its first song, followed by its songs unless folded ('folded'). Edit puts songs in albums and moves whole albums.
+- **Collections** carry the same way, on the album: room.album.collection = { id, title }. A collection is a thicker dark block at the place of its first album, followed by its albums unless folded.
+- **Library** (beside Edit): the folder tree (collection, album, song); a click reveals the pane (opening what it is in), drag moves songs into albums and albums into collections. Saved data: 'libShut' (the tree's closed folders).
 - **The ends.** Unsorted is first, then the songs in the order they were made (newest on the right), and the last pane is **Add a song**. Nothing stands past either
   end. There is no separate New song button.
 - **On a pane.** The title runs down the left edge. Beside it, a line shows the song's
