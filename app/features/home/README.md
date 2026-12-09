@@ -1,42 +1,27 @@
 # Home
 
-The first screen (`views`, start). Every song is a pane of glass on a cylinder (`cylinder.js`:
-`arc`, `logShare`, `front`, `clarity`, `within`, with tests). Turn it by dragging, scrolling, the
-arrows at the sides, ← → or the dots; click the front pane (or Enter) to open the song.
+The first screen: every song is a pane of glass, standing in a row like the slats of a vertical
+blind, all turned the same way (see `DESIGN.md` at the repo root for the principles).
 
-A pane: the title written down its edge, its tags, a glimpse (a picture behind the glass, a few
-lyric lines, its recordings on the time scale), counts by kind, and a pin standing on its side:
-its height is the song's length on a log scale (filling bottom to top) and its head plays the
-song's finished track (the latest draft); a song that is only a plan has a bare line. Unsorted comes first (loose
-ideas, with Record an idea / Jot it down straight from Home); the last pane starts a new song.
-
-Top: the R mark (`logo.js`: an R through rippling glass), search over titles and lyrics (`/`),
-New song, account and the menu (Settings, room files, About).
-**Skins** (the switch beside search, or Settings → Look; saved as 'skin', set on `html[data-skin]`
-so the room follows): *Glass cylinder* (dark, panes round a cylinder) and *Close panes* (washed-out
-and misty: thin frosted panes overlapping close up, the front one opened out; in the room, square
-and quiet the Träumerei way, words floating without cards).
-Saved data: 'front' (the pane last in front), 'skin'.
-
-## Close panes: the crate
-
-Every pane is turned by the same angle (54°), parallel to the next, like records in a crate seen
-from the corner. Hover lifts a pane a little out along its own plane; a click pulls it out and only
-then shows its content; a click on the pulled pane opens the room. Esc or a click on empty space
-pushes it back. Settings → Look → Pane density (saved as 'density', 0 to 1) sets the spacing.
-
-## Song colour and the canvas on the pane
-
-Each song can have a colour (room.color, one of the material service's ROOM_TINTS, or none for
-clear glass). Pick it from the swatches on a pulled-out pane or in the room's Song panel; it tints
-the pane's glass and name, and the room's accent, canvas wash and force fields.
-
-Every pane holds its room's canvas in miniature (the room service's `miniature(id)`, drawn by
-room/miniature.js from the real positions and angles): faint through the glass in the crate, clear
-once pulled out. A room with nothing on it yet shows no miniature.
-
-Close panes is the default look, and its quiet glass styling also covers the menu, dialogs and
-Settings (the "app-wide" block at the end of style.css).
+- **Moving.** Drag, scroll, or use ← → Home End. The slats swing toward you while the row moves,
+  and the swing ripples outward from the middle. When you let go, the row settles on a pane on a
+  spring. The motion maths is in `blinds.js` (tested). `Home.js` runs one animation loop that only
+  runs while something is moving.
+- **Choosing.** Hover lifts a pane. A click (or Enter) pulls it out: it comes forward, frosts, and
+  its details arrive one by one. A second click opens the room: the pane grows to fill the window
+  and the room appears through it. Esc, or a click on empty space, puts it back.
+- **The ends.** Unsorted is first. The last pane is **Add a song**, and nothing stands past either
+  end. There is no separate New song button.
+- **On a pane.** The title runs down the left edge. On the right edge, a line shows the song's
+  length on a log scale, topped by a triangle that plays the latest draft (Space). Pulled out, a
+  pane shows its tags, a few lyric lines, its room's canvas in miniature (the room service's
+  `miniature(id)`), what it holds, and the song's colours.
+- **Song colour.** `room.color` (one of the material service's `ROOM_TINTS`, or none for clear
+  glass) tints the pane and its whole room.
+- **Settings → Look → Pane density** (saved as `density`, 0 to 1) sets how close the panes stand.
+- Saved: `front` (the pane last in the middle) and `density`. The old `skin` key is no longer read:
+  there is one look.
+- Home also sets `html[data-skin="panes"]`. Rooms, menus and dialogs key their glass styling off it.
 
 ## Mark and wordmark (logo.js)
 

@@ -1,55 +1,46 @@
-// Home: the first screen. Every song stands as a pane of glass on a cylinder you turn by dragging,
-// scrolling or with the arrow keys. A pane shows its title written down its edge, a glimpse of what
-// is inside (a picture, a few lyric lines, the recordings on its time scale), its tags, and a bar
-// for its length on a log scale whose head plays the latest draft. Unsorted comes first, for ideas
-// with no song yet; a last pane starts a new song.
+// Home: the first screen. Every song is a pane of glass, and the panes stand in a row like the
+// slats of a vertical blind, all turned the same way. Drag, scroll or use the arrow keys to move
+// along the row; the slats swing toward you as the row moves and settle when it stops (blinds.js
+// has the motion). Hovering lifts a pane a little; clicking pulls it out and only then shows what
+// is on it; clicking it again opens its room, the pane growing into it. The row starts with
+// Unsorted and ends with a pane for adding a song: nothing stands past either end.
 //
-// Saved data: 'front' → the id of the pane last in front; 'skin' → the look; 'density' → how close
-// the panes stand in Close panes (0 to 1).
+// A pane shows its title down its left edge and, on its right edge, a line for the song's length
+// (log scale) topped with a triangle that plays the latest draft. Pulled out, it shows its tags, a
+// few lyric lines, its room's canvas in miniature, and the song's colours.
+//
+// Saved data: 'front' → the id of the pane last in the middle; 'density' → how close the panes
+// stand (0 to 1).
 
 import { Feature, ui, time } from 'folio';
-import { arc, logShare, front, clarity, within } from './cylinder.js';
+import { logShare, nearest, within, spring, ease, openness, follow, restFor, slatAngle, parting, gapFor } from './blinds.js';
 import { wordmark } from './logo.js';
 
 const { el } = ui;
-const W = 210; // pane width
-const GAP = 30;
 const mmss = (t) => { const s = Math.max(0, Math.round(t || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const ICON = {
-  play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/>',
-  pause: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
-  left: '<path d="M15 18l-6-6 6-6"/>',
-  right: '<path d="M9 18l6-6-6-6"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
-  cyl: '<ellipse cx="12" cy="6" rx="8" ry="2.5"/><path d="M4 6v12c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5V6"/><path d="M9 8.3v12M15 8.3v12"/>',
-  panes: '<path d="M4 4l5 2v14l-5-2zM10 3l5 2v15l-5-2zM16 4l4 1.5v14L16 18z"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
   mic: '<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   note: '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4"/>',
-  inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>',
   account: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
 };
-// Skins: the same Home and rooms, dressed differently. Saved as 'skin'; the room reads
-// html[data-skin] for its own look.
-const SKINS = {
-  cylinder: { name: 'Glass cylinder', about: 'Panes standing round a turning cylinder, soft light behind them.' },
-  panes: { name: 'Close panes', about: 'Close up, like flicking through glass records in a crate: hover to lift one, click to pull it out.' },
-};
-// Close panes: every pane in the crate is turned this far from facing you, all the same way.
-const CRATE_ANGLE = 54;
-const densityName = (v) => (v < 0.25 ? 'Airy' : v < 0.6 ? 'Even' : v < 0.85 ? 'Close' : 'Packed');
 const icon = (name) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = ICON[name] || ''; return s; };
+const densityName = (v) => (v < 0.25 ? 'Airy' : v < 0.6 ? 'Even' : v < 0.85 ? 'Close' : 'Packed');
+const PERSPECTIVE = 2400;
 
 export default class Home extends Feature {
   start() {
     this.m = this.use('material');
     this.player = this.use('player');
     this.query = '';
-    this.pos = 0;
-    this.skin = SKINS[this.storage.get('skin', 'panes')] ? this.storage.get('skin', 'panes') : 'panes';
-    document.documentElement.dataset.skin = this.skin;
-    this.add('settings', { id: 'skin', title: 'Look', order: 5, render: () => this.skinSettings() });
+    this.pos = 0; this.vel = 0; this.target = 0;
+    this.pulled = null;
+    this.slats = [];
+    // One look for the whole app: rooms, menus and dialogs key their glass styling off this.
+    document.documentElement.dataset.skin = 'panes';
+    this.add('settings', { id: 'look', title: 'Look', order: 5, render: () => this.lookSettings() });
     this.add('views', {
       id: 'home', label: 'Songs', icon: 'home', order: 10, start: true, hideTitle: true,
       mount: (container) => this.mount(container),
@@ -57,38 +48,39 @@ export default class Home extends Feature {
     });
     this.player?.onTick(() => this.ticks());
     document.addEventListener('keydown', (e) => this.key(e));
+    // Coming back from a room, the blinds swing shut into place.
+    let inRoom = location.hash.startsWith('#song-');
+    window.addEventListener('hashchange', () => {
+      const now = location.hash.startsWith('#song-');
+      if (inRoom && !now) requestAnimationFrame(() => this.intro());
+      inRoom = now;
+    });
   }
 
   // ---- Building ----
 
   mount(container) {
     this.search = el('input', { type: 'search', class: 'hm-search', placeholder: 'Search songs and lyrics', 'aria-label': 'Search songs and lyrics',
-      oninput: (e) => { this.query = e.target.value.trim().toLowerCase(); this.draw(); this.go(0, false); } });
-    this.cyl = el('div', { class: 'hm-cyl' });
-    this.scene = el('div', { class: 'hm-scene', 'data-own-swipe': '' }, this.cyl);
+      oninput: (e) => { this.query = e.target.value.trim().toLowerCase(); this.pulled = null; this.draw(); this.jump(0); } });
+    this.row = el('div', { class: 'hm-row' });
+    this.scene = el('div', { class: 'hm-scene', 'data-own-swipe': '' }, el('div', { class: 'hm-floor', 'aria-hidden': 'true' }), this.row);
     this.info = el('div', { class: 'hm-info', 'aria-live': 'polite' });
-    this.dots = el('div', { class: 'hm-dots', role: 'tablist', 'aria-label': 'Songs' });
-    const nav = (dir, label) => el('button', { type: 'button', class: `hm-nav hm-${dir < 0 ? 'prev' : 'next'}`, 'aria-label': label, onclick: () => this.go(front(this.pos, this.panes.length) + dir) }, icon(dir < 0 ? 'left' : 'right'));
+    const nav = (dir, label) => el('button', { type: 'button', class: `hm-nav hm-${dir < 0 ? 'prev' : 'next'}`, 'aria-label': label, title: label,
+      onclick: () => this.go(nearest(this.target, this.panes.length) + dir) });
     this.root = el('div', { class: 'hm' },
-      el('div', { class: 'hm-aura', 'aria-hidden': 'true' }, el('i'), el('i'), el('i')),
       el('header', { class: 'hm-top' },
-        el('div', { class: 'hm-brand' }, wordmark({ size: 34 })),
-        el('label', { class: 'hm-find' }, icon('search'), this.search),
-        this.skinPick = el('div', { class: 'hm-skins', role: 'group', 'aria-label': 'Look' },
-          ...Object.entries(SKINS).map(([k, v]) => el('button', { type: 'button', class: 'hm-skin', 'data-skin': k, title: v.name, 'aria-label': v.name, onclick: () => this.setSkin(k) }, icon(k === 'cylinder' ? 'cyl' : 'panes')))),
         el('div', { class: 'hm-acts' },
-          el('button', { type: 'button', class: 'hm-new', onclick: () => this.create() }, icon('plus'), el('span', {}, 'New song')),
-          el('button', { type: 'button', class: 'hm-ib', title: 'Account', 'aria-label': 'Account', onclick: () => this.app.shell.openAccount?.() }, icon('account')),
-          el('button', { type: 'button', class: 'hm-ib', title: 'Menu: settings, room files, about', 'aria-label': 'Menu', onclick: () => this.app.shell.openMenu() }, icon('menu')))),
-      el('div', { class: 'hm-stage' }, nav(-1, 'Previous song'), this.scene, nav(1, 'Next song')),
-      this.info, this.dots);
+          el('button', { type: 'button', class: 'hm-ib', title: 'Menu: settings, room files, about', 'aria-label': 'Menu', onclick: () => this.app.shell.openMenu() }, icon('menu')),
+          el('button', { type: 'button', class: 'hm-ib', title: 'Account', 'aria-label': 'Account', onclick: () => this.app.shell.openAccount?.() }, icon('account'))),
+        el('label', { class: 'hm-find' }, icon('search'), this.search),
+        el('div', { class: 'hm-brand' }, wordmark({ size: 30 }))),
+      this.scene, nav(-1, 'Previous song (←)'), nav(1, 'Next song (→)'), this.info);
     container.append(this.root);
-    this.markSkin();
     this.wire();
-    new ResizeObserver(() => this.turn()).observe(this.scene);
+    new ResizeObserver(() => this.kick()).observe(this.scene);
   }
 
-  // The panes in order: Unsorted, the songs (most recently worked on first), then New song.
+  // The panes in order: Unsorted, the songs (most recently worked on first), then Add a song.
   list() {
     const q = this.query;
     const songs = this.m.rooms().filter((r) => !q || r.title.toLowerCase().includes(q) || this.m.items(r.id).some((i) => (i.text || '').toLowerCase().includes(q)));
@@ -100,294 +92,292 @@ export default class Home extends Feature {
   }
 
   draw() {
-    if (!this.cyl || this.dragging) return;
-    const pulledId = this.pulled != null ? this.panes?.[this.pulled]?.room?.id : null;
-    this.pulled = null;
-    const was = this.panes?.[front(this.pos, this.panes.length)];
-    const wasId = was?.room?.id || was?.type;
+    if (!this.row || this.dragging) return;
+    const keepPulled = this.pulled != null ? this.key_(this.panes?.[this.pulled]) : null;
+    const was = this.key_(this.panes?.[nearest(this.target, this.panes?.length || 0)]);
+    const old = new Map((this.slats || []).map((s) => [s.key, s]));
     this.panes = this.list();
     this.parts = this.panes.map((p, i) => this.pane(p, i));
-    this.cyl.replaceChildren(...this.parts);
+    // Each slat keeps its motion across redraws, so a change never makes the row jump.
+    this.slats = this.panes.map((p, i) => {
+      const k = this.key_(p); const o = old.get(k);
+      return { key: k, node: this.parts[i], swing: o?.swing ?? 0, lift: o?.lift ?? 0, pull: o?.pull ?? 0, hover: false };
+    });
+    this.row.replaceChildren(...this.parts);
+    if (!this.panes.length) this.row.replaceChildren(el('p', { class: 'hm-none' }, `No song matches "${this.query}".`));
     if (!this.query) {
-      const want = wasId || this.storage.get('front', null);
-      const i = this.panes.findIndex((p) => (p.room?.id || p.type) === want);
-      this.pos = i >= 0 ? i : Math.min(1, this.panes.length - 1);
-    } else this.pos = within(this.pos, this.panes.length);
-    if (!this.query && !this.m.rooms().length) this.pos = this.panes.length - 1; // nothing yet: face "New song"
-    this.dots.replaceChildren(...this.panes.map((p, i) => el('button', { type: 'button', role: 'tab', class: `hm-dot t-${p.type}`, 'aria-label': p.room ? (p.type === 'unsorted' ? 'Unsorted' : p.room.title) : 'New song', onclick: () => this.go(i) })));
-    if (!this.panes.length) this.cyl.replaceChildren(el('p', { class: 'hm-none' }, `No song matches "${this.query}".`));
-    this.addGhosts();
-    // A pane that was pulled out stays out when its song changes (a new colour, say).
-    if (pulledId) { const k = this.panes.findIndex((p) => p.room?.id === pulledId); if (k >= 0) this.pulled = k; }
-    this.turn(true);
+      const want = was || this.storage.get('front', null);
+      const i = this.panes.findIndex((p) => this.key_(p) === want);
+      if (!this.drawn) { this.pos = this.target = i >= 0 ? i : Math.min(1, this.panes.length - 1); }
+      else if (i >= 0) this.target = i;
+    }
+    if (!this.query && !this.m.rooms().length) this.target = this.pos = this.panes.length - 1; // nothing yet: face Add a song
+    this.target = within(this.target, this.panes.length);
+    this.pulled = keepPulled ? this.panes.findIndex((p) => this.key_(p) === keepPulled) : null;
+    if (this.pulled === -1) this.pulled = null;
+    for (const [i, s] of this.slats.entries()) s.node.classList.toggle('pulled', i === this.pulled);
+    const first = !this.drawn || this.root.classList.contains('leaving');
+    this.drawn = true;
+    if (first) this.intro(); else this.kick();
+    this.drawInfo();
   }
+
+  key_(p) { return p ? (p.room?.id || p.type) : null; }
 
   pane(p, i) {
     if (p.type === 'new') {
       return el('div', { class: 'hm-pane t-new', 'data-i': i },
-        el('div', { class: 'hm-glass' }, el('div', { class: 'hm-newin' }, el('span', { class: 'hm-plus' }, icon('plus')), el('b', {}, 'New song'), el('small', {}, 'A room for one song'))));
+        el('div', { class: 'hm-glass' },
+          el('div', { class: 'hm-addin' }, el('span', { class: 'hm-plus' }, icon('plus')), el('b', {}, 'Add a song'), el('small', {}, 'The end of the row'))));
     }
     const room = p.room;
-    const items = this.m.items(room.id);
+    const items = this.m.items(room.id).filter((x) => !x.binned);
     const unsorted = p.type === 'unsorted';
-    const pic = items.find((x) => x.kind === 'picture' && x.media && !x.binned);
-    const img = el('img', { class: 'hm-pic', alt: '', draggable: 'false', hidden: true });
-    if (pic) this.m.mediaUrl(pic.media).then((u) => { if (u) { img.src = u; img.hidden = false; } });
-    const lyr = items.filter((x) => (x.kind === 'lyrics' || x.kind === 'words') && (x.text || '').trim() && !x.binned)
-      .sort((a, b) => (b.kind === 'lyrics') - (a.kind === 'lyrics') || (this.m.anchorTime(a) ?? 1e9) - (this.m.anchorTime(b) ?? 1e9))
-      .flatMap((x) => x.text.split('\n').filter((l) => l.trim()).slice(0, 2)).slice(0, 5);
     const len = this.m.length(room.id);
-    const ruler = room.ruler;
-    const span = Math.max(len, ruler?.seconds || 0, 1);
-    const strips = items.filter((x) => x.kind === 'memo' && x.at != null && !x.binned)
-      .map((x) => el('i', { style: `left:${(x.at / span) * 100}%;width:${Math.max(2, ((x.seconds || 3) / span) * 100)}%;top:${Math.min(5, x.lane || 0) * 7}px` }));
-    const tags = (room.tags || []).map((t) => el('span', { class: 'hm-tag', style: `--tc:${t.color}` }, t.name));
     const f = room.finished;
-    const counts = { memo: 0, lyrics: 0, words: 0, picture: 0 };
-    for (const x of items) counts[x.kind] = (counts[x.kind] || 0) + 1;
 
-    const glimpse = unsorted
-      ? el('div', { class: 'hm-loose' },
+    // Right edge: the song's length as a line (log scale), with a triangle on top that plays the
+    // latest draft. That is all the play control is: the simplest mark that says "play".
+    let play = null;
+    if (!unsorted && f) {
+      play = el('button', { type: 'button', class: 'hm-play', 'aria-label': `Play the draft of ${room.title}`, title: `Play the draft: ${f.name} (Space)`,
+        onclick: (e) => { e.stopPropagation(); this.playDraft(room); } });
+      play.addEventListener('pointerdown', (e) => e.stopPropagation());
+    }
+    const pin = unsorted ? null : el('div', { class: `hm-pin${f ? ' has-draft' : ''}`, title: len ? `${mmss(len)} long` : 'No length yet' },
+      el('div', { class: 'hm-line', style: `--h:${Math.round(10 + logShare(len) * 78)}%` }, play),
+      el('small', {}, len ? mmss(len) : ''));
+
+    // The face: shown only once the pane is pulled out.
+    let face;
+    if (unsorted) {
+      face = el('div', { class: 'hm-face' },
         el('div', { class: 'hm-loosen' }, el('b', {}, String(items.length)), el('span', {}, items.length === 1 ? 'loose idea' : 'loose ideas')),
         el('div', { class: 'hm-quick' },
-          el('button', { type: 'button', class: 'hm-q hm-rec', onclick: (e) => { e.stopPropagation(); this.capture('memo'); } }, icon('mic'), 'Record an idea'),
-          el('button', { type: 'button', class: 'hm-q', onclick: (e) => { e.stopPropagation(); this.capture('words'); } }, icon('note'), 'Jot it down')))
-      : el('div', { class: 'hm-glimpse' },
-        el('div', { class: 'hm-lines' }, lyr.map((l) => el('p', {}, l))),
-        strips.length ? el('div', { class: 'hm-tl', 'aria-hidden': 'true' }, strips) : null);
-
-    const play = el('button', { type: 'button', class: 'hm-head', 'aria-label': f ? `Play the draft of ${room.title}` : 'No draft yet', title: f ? `Play the draft: ${f.name}` : 'No draft yet: add a finished track in the song', disabled: !f,
-      onclick: (e) => { e.stopPropagation(); this.playDraft(room); } }, icon('play'));
-    play.addEventListener('pointerdown', (e) => e.stopPropagation());
-    // The pin on the pane's side: its height is the song's length (log scale); its head plays the
-    // latest draft. A song that is still only a plan has a bare line, no head.
-    const share = logShare(len);
-    const pin = unsorted ? null : el('div', { class: `hm-pin${f ? ' has-head' : ''}`, title: len ? `${mmss(len)} long` : 'No length yet' },
-      el('div', { class: 'hm-stem', style: `height:${Math.round(12 + share * 76)}%` }, f ? play : null),
-      el('small', {}, len ? mmss(len) : ''));
-    // The room's own canvas, in miniature, held on its pane (drawn by the room feature).
-    const mini = this.use('room')?.miniature?.(room.id) || null;
-    // The song's colour: tints its pane here and its whole room. Picked on a pulled-out pane.
-    const tints = unsorted ? null : el('div', { class: 'hm-tints', role: 'group', 'aria-label': 'Colour' },
-      [null, ...(this.m.ROOM_TINTS || [])].map((c) => {
-        const b = el('button', { type: 'button', class: `hm-tint${(room.color || null) === c ? ' on' : ''}${c ? '' : ' none'}`, style: c ? `--c:${c}` : null,
-          title: c ? 'Tint this song' : 'Clear glass', 'aria-label': c ? `Tint ${c}` : 'No tint',
-          onclick: (e) => { e.stopPropagation(); this.m.updateRoom(room.id, { color: c }); } });
-        b.addEventListener('pointerdown', (e) => e.stopPropagation());
-        return b;
-      }));
-    const node = el('div', { class: `hm-pane t-${p.type}${f ? ' has-draft' : ''}${room.color ? ' tinted' : ''}${mini ? ' has-mini' : ''}`, 'data-i': i, 'data-room': room.id, style: room.color ? `--tint:${room.color}` : null },
+          this.quick('mic', 'Record an idea', () => this.capture('memo'), 'hm-rec'),
+          this.quick('note', 'Jot it down', () => this.capture('words'))),
+        el('p', { class: 'hm-hint' }, 'Click again to open and sort them into songs.'));
+    } else {
+      const lyr = items.filter((x) => (x.kind === 'lyrics' || x.kind === 'words') && (x.text || '').trim())
+        .sort((a, b) => (b.kind === 'lyrics') - (a.kind === 'lyrics') || (this.m.anchorTime(a) ?? 1e9) - (this.m.anchorTime(b) ?? 1e9))
+        .flatMap((x) => x.text.split('\n').filter((l) => l.trim()).slice(0, 2)).slice(0, 4);
+      const tags = (room.tags || []).map((t) => el('span', { class: 'hm-tag', style: `--tc:${t.color}` }, t.name));
+      const mini = this.use('room')?.miniature?.(room.id) || null;
+      const counts = { memo: 0, lyrics: 0, words: 0, picture: 0 };
+      for (const x of items) counts[x.kind] = (counts[x.kind] || 0) + 1;
+      const names = { memo: 'recording', lyrics: 'lyric', words: 'note', picture: 'picture' };
+      const tints = el('div', { class: 'hm-tints', role: 'group', 'aria-label': 'Song colour' },
+        [null, ...(this.m.ROOM_TINTS || [])].map((c) => {
+          const b = el('button', { type: 'button', class: `hm-tint${(room.color || null) === c ? ' on' : ''}${c ? '' : ' none'}`, style: c ? `--c:${c}` : null,
+            title: c ? 'Colour this song' : 'Clear glass', 'aria-label': c ? `Colour ${c}` : 'Clear glass',
+            onclick: (e) => { e.stopPropagation(); this.m.updateRoom(room.id, { color: c }); } });
+          b.addEventListener('pointerdown', (e) => e.stopPropagation());
+          return b;
+        }));
+      face = el('div', { class: 'hm-face' },
+        tags.length ? el('div', { class: 'hm-tags' }, tags) : null,
+        lyr.length ? el('div', { class: 'hm-lines' }, lyr.map((l) => el('p', {}, l))) : null,
+        mini ? el('div', { class: 'hm-mini' }, mini) : el('div', { class: 'hm-mini hm-empty' }, el('span', {}, 'An empty room')),
+        el('div', { class: 'hm-counts' }, ...Object.entries(counts).filter(([, n]) => n).map(([k, n]) => el('span', { class: `k-${k}` }, el('i'), `${n} ${names[k]}${n === 1 ? '' : 's'}`))),
+        tints);
+    }
+    const node = el('div', { class: `hm-pane t-${p.type}${room.color ? ' tinted' : ''}`, 'data-i': i, 'data-room': room.id, style: room.color ? `--tint:${room.color}` : null },
       el('div', { class: 'hm-glass' },
-        mini ? el('div', { class: 'hm-mini' }, mini) : null,
-        img,
         el('h2', { class: 'hm-name' }, unsorted ? 'Unsorted' : room.title),
-        el('div', { class: 'hm-side' },
-          el('div', { class: 'hm-tags' }, unsorted ? el('span', { class: 'hm-badge' }, icon('inbox')) : tags),
-          glimpse,
-          unsorted ? null : el('div', { class: 'hm-counts' }, ...Object.entries(counts).filter(([, n]) => n).map(([k, n]) => el('span', { class: `k-${k}` }, el('i'), String(n)))),
-          tints),
-        pin));
-    node.play = f ? play : null;
+        face, pin));
+    node.play = play;
     return node;
   }
 
-  // ---- Turning ----
-
-  // Lays the panes round the cylinder for the turn position `pos`.
-  turn(instant = false) {
-    if (!this.cyl || !this.panes) return;
-    if (this.skin === 'panes') return this.turnPanes(instant);
-    const n = this.panes.length;
-    const { step, radius } = arc(n, { width: W, gap: GAP });
-    this.cyl.classList.toggle('instant', instant || !!this.dragging);
-    this.cyl.style.transform = `translateZ(${-radius}px) rotateY(${-this.pos * step}deg)`;
-    const f = front(this.pos, n);
-    this.parts?.forEach((node, i) => {
-      const d = i - this.pos;
-      node.style.transform = `rotateY(${i * step}deg) translateZ(${radius}px)`;
-      node.style.setProperty('--clear', clarity(d).toFixed(3));
-      node.classList.toggle('front', i === f);
-      node.style.pointerEvents = Math.abs(d) > 3.5 ? 'none' : '';
-      node.setAttribute('aria-hidden', String(i !== f));
-    });
-    [...this.dots.children].forEach((d, i) => d.classList.toggle('on', i === f));
-    this.drawInfo(this.panes[f]);
+  quick(ic, label, fn, cls = '') {
+    const b = el('button', { type: 'button', class: `hm-q ${cls}`, onclick: (e) => { e.stopPropagation(); fn(); } }, icon(ic), label);
+    b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    return b;
   }
 
-  // Close panes: an archive of glass records seen from close up. Every pane is turned by the same
-  // angle, parallel to the next, like records in a crate seen from the corner: none of them points
-  // at the centre. Hovering lifts a pane a little out of the crate; clicking pulls it out along its
-  // own plane, still at that angle, and only then shows what is on it. Clicking it again opens it.
-  // Density (Settings → Look) sets how close the panes stand.
-  turnPanes(instant) {
-    const n = this.panes.length;
-    const W = this.scene.clientWidth || 1000;
-    const PW = this.parts?.[0]?.offsetWidth || 400;
-    const gap = this.paneGap(PW);
-    this.cyl.classList.toggle('instant', instant || !!this.dragging);
-    this.cyl.style.transform = 'none';
-    this.cyl.style.setProperty('--hover-out', `${Math.round(PW * 0.1)}px`);
-    this.cyl.style.setProperty('--pull-out', `${Math.round(PW * 0.5)}px`);
-    // A pulled pane also comes straight toward you, in front of the whole crate (scaled back so it
-    // still fits the window).
-    this.cyl.style.setProperty('--pull-lift', `${Math.round(PW * 0.9)}px`);
-    const f = front(this.pos, n);
-    if (this.pulled != null && this.pulled >= n) this.pulled = null;
-    // The pulled pane comes out toward you and to the right; start the row a little left so it
-    // ends up in the middle of the window.
-    const shiftX = -PW * 0.5 * Math.cos((CRATE_ANGLE * Math.PI) / 180) * (this.pulled != null ? 1 : 0.4);
-    const place = (node, d) => {
-      const x = d * gap + shiftX;
-      node.style.transform = `translateX(${x.toFixed(1)}px) translateZ(var(--lift, 0px)) scale(var(--ps, 1)) rotateY(${-CRATE_ANGLE}deg) translateX(var(--out, 0px))`;
-      return x;
-    };
-    this.parts?.forEach((node, i) => {
-      const x = place(node, i - this.pos);
-      const pulled = i === this.pulled;
-      node.style.setProperty('--clear', clarity((i - this.pos) * 0.12).toFixed(3));
-      node.classList.toggle('front', pulled);
-      node.classList.toggle('pulled', pulled);
-      node.style.pointerEvents = Math.abs(x) > W / 2 + PW ? 'none' : '';
-      node.setAttribute('aria-hidden', String(!pulled && i !== f));
-    });
-    for (const g of this.ghosts || []) {
-      place(g.node, g.i - this.pos);
-      g.node.style.opacity = String(Math.max(0, 0.55 - Math.abs(g.i < 0 ? g.i : g.i - (n - 1)) * 0.035));
+  drawInfo() {
+    const i = this.pulled ?? nearest(this.target, this.panes?.length || 0);
+    const p = this.panes?.[i];
+    const k = p ? `${this.key_(p)}:${this.pulled === i}` : '';
+    if (k === this.infoKey) return;
+    this.infoKey = k;
+    let parts = [];
+    if (p?.type === 'new') parts = [el('b', {}, 'Add a song'), el('span', {}, 'Click the last pane, or press Enter')];
+    else if (p?.type === 'unsorted') { const n = this.m.items(p.room.id).length; parts = [el('b', {}, 'Unsorted'), el('span', {}, `${n} loose idea${n === 1 ? '' : 's'}`)]; }
+    else if (p) {
+      const room = p.room; const method = this.m.method(room.method);
+      parts = [el('b', {}, room.title), el('span', {}, [method?.name, `worked on ${time.ago ? time.ago(room.updated) : new Date(room.updated).toLocaleDateString()}`, room.shared ? 'shared' : null].filter(Boolean).join(' · '))];
     }
-    [...this.dots.children].forEach((d, i) => d.classList.toggle('on', i === f));
-    this.drawInfo(this.panes[this.pulled ?? f]);
+    const line = el('div', { class: 'hm-info-line' }, parts, p && p.type !== 'new' ? el('small', {}, this.pulled === i ? 'Click again to open' : 'Click to pull out') : null);
+    // The words cross-fade rather than snap.
+    for (const old of [...this.info.children]) { old.classList.add('out'); setTimeout(() => old.remove(), 260); }
+    this.info.append(line);
   }
 
-  // Space between panes in the crate, from the density setting (0 = airy, 1 = tightly packed).
-  paneGap(PW) {
-    const d = Math.max(0, Math.min(1, Number(this.storage.get('density', 0.5))));
-    return Math.max(10, PW * (0.42 - 0.35 * d));
+  // ---- Motion ----
+
+  // Starts the animation loop if it isn't running.
+  kick() {
+    if (this.raf) return;
+    this.last = performance.now();
+    this.raf = requestAnimationFrame((t) => this.frame(t));
   }
 
-  pull(i) {
-    if (this.skin !== 'panes') return;
-    this.pulled = i;
-    if (i != null) this.go(i); else this.turn();
-  }
-
-  // Empty sleeves past both ends of the crate (Close panes only).
-  addGhosts() {
-    this.ghosts = [];
-    if (this.skin !== 'panes' || !this.panes?.length) return;
-    const n = this.panes.length;
-    for (let k = 1; k <= 16; k++) {
-      for (const i of [-k, n - 1 + k]) {
-        const node = el('div', { class: 'hm-pane hm-ghost', 'aria-hidden': 'true' }, el('div', { class: 'hm-glass' }));
-        this.ghosts.push({ node, i });
-        this.cyl.append(node);
-      }
-    }
-  }
-
-  // How far a drag moves the turn by one pane.
-  unit() { return this.skin === 'panes' ? this.paneGap(this.parts?.[0]?.offsetWidth || 400) : W * 0.9; }
-
-  setSkin(k) {
-    if (!SKINS[k] || k === this.skin) return;
-    this.skin = k;
-    this.storage.set('skin', k);
-    document.documentElement.dataset.skin = k;
-    this.markSkin();
-    this.draw();
-  }
-
-  markSkin() {
-    for (const b of this.skinPick?.children || []) b.classList.toggle('on', b.dataset.skin === this.skin);
-  }
-
-  skinSettings() {
-    const dens = Number(this.storage.get('density', 0.5));
-    const out = el('output', { class: 'hm-dens-v' }, densityName(dens));
-    return el('div', { class: 'hm-skinset' }, Object.entries(SKINS).map(([k, v]) => el('label', { class: 'hm-skinrow' },
-      el('input', { type: 'radio', name: 'ripple-skin', value: k, checked: k === this.skin, onchange: () => this.setSkin(k) }),
-      el('span', {}, el('b', {}, v.name), el('small', {}, v.about)))),
-      el('label', { class: 'hm-dens' }, el('span', {}, el('b', {}, 'Pane density'), el('small', {}, 'How close the panes stand in Close panes.')),
-        el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: dens, 'aria-label': 'Pane density',
-          oninput: (e) => { const v = Number(e.target.value); this.storage.set('density', v); out.textContent = densityName(v); if (this.skin === 'panes') this.turn(true); } }),
-        out));
-  }
-
-  go(i, remember = true) {
+  frame(t) {
+    this.raf = null;
+    const dt = Math.min(0.034, Math.max(0.001, (t - this.last) / 1000));
+    this.last = t;
     const n = this.panes?.length || 0;
-    this.pos = front(i, n);
-    this.turn();
-    const p = this.panes?.[this.pos];
-    if (remember && p) this.storage.set('front', p.room?.id || p.type);
+    if (!this.dragging) {
+      const s = spring(this.pos, this.vel, this.target, dt);
+      this.pos = s.x; this.vel = s.v;
+    }
+    const open = openness(this.vel);
+    let busy = this.dragging || Math.abs(this.target - this.pos) > 0.0005 || Math.abs(this.vel) > 0.005;
+    for (const [i, s] of this.slats.entries()) {
+      const d = i - this.pos;
+      s.swing = ease(s.swing, open, follow(d), dt);
+      s.lift = ease(s.lift, s.hover && i !== this.pulled ? 1 : 0, 14, dt);
+      s.pull = ease(s.pull, i === this.pulled ? 1 : 0, 9, dt);
+      if (Math.abs(s.swing - open) > 0.002 || Math.abs(s.lift - (s.hover && i !== this.pulled ? 1 : 0)) > 0.002 || Math.abs(s.pull - (i === this.pulled ? 1 : 0)) > 0.002) busy = true;
+    }
+    this.layout();
+    if (n && Math.round(this.pos) !== this.lastFront) { this.lastFront = Math.round(this.pos); this.drawInfo(); }
+    if (busy) this.raf = requestAnimationFrame((tt) => this.frame(tt));
   }
 
-  drawInfo(p) {
-    if (!p) { this.info.replaceChildren(); return; }
-    if (p.type === 'new') { this.info.replaceChildren(el('b', {}, 'Start a song'), el('span', {}, 'Click the pane, or press Enter')); return; }
-    const room = p.room;
-    const n = this.m.items(room.id).length;
-    if (p.type === 'unsorted') { this.info.replaceChildren(el('b', {}, 'Unsorted'), el('span', {}, `${n} loose idea${n === 1 ? '' : 's'} · open to sort them into songs`)); return; }
-    const method = this.m.method(room.method);
-    this.info.replaceChildren(el('b', {}, room.title),
-      el('span', {}, [method?.name, `worked on ${time.ago ? time.ago(room.updated) : new Date(room.updated).toLocaleDateString()}`, room.shared ? 'shared' : null].filter(Boolean).join(' · ')));
+  // Places every slat for the current motion state.
+  layout() {
+    if (!this.slats.length) return;
+    const W = this.scene.clientWidth || 1000;
+    const PW = this.parts[0]?.offsetWidth || 400;
+    const gap = gapFor(this.storage.get('density', 0.5), PW);
+    const at = this.pulled;
+    const P = at != null ? this.slats[at]?.pull || 0 : 0;
+    // The row sits a little left of centre so a pulled pane lands in the middle.
+    const base = -PW * 0.22;
+    const n = this.slats.length;
+    for (const [i, s] of this.slats.entries()) {
+      const d = i - this.pos;
+      const a = slatAngle({ swing: s.swing, pulled: s.pull });
+      let x = d * gap + base + parting(i, at, P, PW);
+      if (i === at) x = x * (1 - s.pull) + (-PW * 0.12) * s.pull;
+      const z = s.pull * PW * 0.34 + s.lift * 26;
+      const y = -s.lift * 8 - s.pull * 22;
+      const off = Math.abs(x) > W / 2 + PW * 1.2;
+      s.node.style.visibility = off ? 'hidden' : '';
+      if (off) continue;
+      s.node.style.transform = `perspective(${PERSPECTIVE}px) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${(-a).toFixed(2)}deg)`;
+      // Nearer the edges of the window the glass hazes, as depth does in a photograph.
+      s.node.style.setProperty('--haze', Math.min(0.55, Math.max(0, (Math.abs(x) - PW * 0.4) / W)).toFixed(3));
+      s.node.style.zIndex = String(i === at && s.pull > 0.02 ? 5000 : n - i);
+    }
   }
+
+  // Moves the row to pane i (springing there).
+  go(i) {
+    const n = this.panes?.length || 0;
+    if (!n) return;
+    this.target = nearest(i, n);
+    if (this.pulled != null && this.pulled !== this.target) this.pull(null, false);
+    const p = this.panes[this.target];
+    if (p && p.type !== 'new') this.storage.set('front', this.key_(p));
+    this.drawInfo();
+    this.kick();
+  }
+
+  jump(i) { this.target = this.pos = nearest(i, this.panes?.length || 0); this.vel = 0; this.kick(); }
+
+  pull(i, move = true) {
+    if (this.pulled != null) this.parts[this.pulled]?.classList.remove('pulled');
+    this.pulled = i;
+    if (i != null) { this.parts[i]?.classList.add('pulled'); if (move) this.go(i); }
+    this.drawInfo();
+    this.kick();
+  }
+
+  // The blinds swing shut into place: on first showing, and coming back from a room.
+  intro() {
+    for (const [i, s] of this.slats.entries()) { s.swing = 1; s.pull = 0; s.lift = 0; s.node.style.transitionDelay = ''; void i; }
+    this.pulled = null;
+    for (const node of this.parts || []) node.classList.remove('pulled');
+    this.vel = 0;
+    this.root?.classList.remove('leaving');
+    this.drawInfo();
+    this.kick();
+  }
+
+  // ---- Input ----
 
   wire() {
     const sc = this.scene;
     sc.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || e.target.closest('button')) return;
-      const start = { x: e.clientX, pos: this.pos, t: performance.now() };
-      const pane = e.target.closest('.hm-pane'); // (pointer capture makes the release land on the scene)
-      let moved = false; let last = { x: e.clientX, t: start.t }; let v = 0;
+      const pane = e.target.closest('.hm-pane');
+      const start = { x: e.clientX, pos: this.pos };
+      let moved = false; let last = { x: e.clientX, t: performance.now() };
       sc.setPointerCapture(e.pointerId);
+      const unit = () => gapFor(this.storage.get('density', 0.5), this.parts[0]?.offsetWidth || 400);
       const mv = (ev) => {
         const dx = ev.clientX - start.x;
-        if (!moved && Math.abs(dx) < 6) return;
-        moved = true; this.dragging = true; if (this.pulled != null) { this.pulled = null; }
+        if (!moved && Math.abs(dx) < 5) return;
+        if (!moved) { moved = true; this.dragging = true; if (this.pulled != null) this.pull(null, false); sc.classList.add('dragging'); }
         const now = performance.now();
-        v = (ev.clientX - last.x) / Math.max(1, now - last.t);
+        const v = -((ev.clientX - last.x) / unit()) / Math.max(0.001, (now - last.t) / 1000);
+        this.vel = this.vel * 0.6 + v * 0.4; // smoothed speed, panes per second
         last = { x: ev.clientX, t: now };
-        this.pos = within(start.pos - dx / this.unit(), this.panes.length, 0.6);
-        this.turn(true);
+        this.pos = within(start.pos - dx / unit(), this.panes.length, 0.6);
+        this.kick();
       };
       const up = (ev) => {
         sc.removeEventListener('pointermove', mv); sc.removeEventListener('pointerup', up); sc.removeEventListener('pointercancel', up);
-        this.dragging = false;
-        if (moved) { this.go(this.pos - v * (this.skin === 'panes' ? 4.5 : 3.2)); return; }
-        if (ev.type !== 'pointerup') return;
-        if (this.skin === 'panes') {
-          if (!pane || pane.classList.contains('hm-ghost')) { if (this.pulled != null) this.pull(null); return; }
-          const i = Number(pane.dataset.i);
-          if (i === this.pulled) this.openPane(i); else this.pull(i);
+        sc.classList.remove('dragging');
+        if (moved) {
+          this.dragging = false;
+          if (performance.now() - last.t > 90) this.vel *= 0.2; // held still before letting go
+          this.go(restFor(this.pos, this.vel, this.panes.length));
           return;
         }
-        if (!pane) return;
+        if (ev.type !== 'pointerup') return;
+        if (!pane) { if (this.pulled != null) this.pull(null); return; }
         const i = Number(pane.dataset.i);
-        if (i === front(this.pos, this.panes.length)) this.openPane(i); else this.go(i);
+        if (this.panes[i]?.type === 'new') { this.go(i); this.create(); return; }
+        if (i === this.pulled) this.openPane(i); else this.pull(i);
       };
       sc.addEventListener('pointermove', mv); sc.addEventListener('pointerup', up); sc.addEventListener('pointercancel', up);
     });
+    sc.addEventListener('pointerover', (e) => this.hover(e.target.closest('.hm-pane'), true));
+    sc.addEventListener('pointerout', (e) => { const p = e.target.closest('.hm-pane'); if (p && !p.contains(e.relatedTarget)) this.hover(p, false); });
     sc.addEventListener('wheel', (e) => {
       e.preventDefault();
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      this.pos = within(this.pos + d / (this.skin === 'panes' ? Math.max(40, this.unit() * 1.2) : 260), this.panes.length, 0.4);
-      this.dragging = true; this.turn(true); this.dragging = false;
+      const unit = gapFor(this.storage.get('density', 0.5), this.parts[0]?.offsetWidth || 400) * 1.4;
+      if (this.pulled != null) this.pull(null, false);
+      this.target = within(this.target + d / unit, this.panes.length, 0.3);
+      this.kick();
       clearTimeout(this.wheelT);
-      this.wheelT = setTimeout(() => this.go(this.pos), 140);
+      this.wheelT = setTimeout(() => this.go(Math.round(this.target)), 160);
     }, { passive: false });
+  }
+
+  hover(node, on) {
+    if (!node || this.dragging) return;
+    const s = this.slats[Number(node.dataset.i)];
+    if (s && s.hover !== on) { s.hover = on; this.kick(); }
   }
 
   key(e) {
     if (!this.root?.isConnected || !this.root.getClientRects().length || this.use('room')?.current || document.querySelector('dialog[open]')) return;
     if (e.target.matches?.('input, textarea, select')) { if (e.key === 'Escape') e.target.blur(); return; }
-    const f = front(this.pos, this.panes?.length || 0);
-    const panes = this.skin === 'panes';
-    if (panes && e.key === 'Escape' && this.pulled != null) this.pull(null);
-    else if (panes && e.key === 'Enter') { if (this.pulled === f) this.openPane(f); else this.pull(f); }
-    else if (e.key === 'ArrowRight') panes && this.pulled != null ? this.pull(f + 1) : this.go(f + 1);
-    else if (e.key === 'ArrowLeft') panes && this.pulled != null ? this.pull(f - 1) : this.go(f - 1);
+    const n = this.panes?.length || 0;
+    const f = this.pulled ?? nearest(this.target, n);
+    const step = (dir) => { const j = nearest(f + dir, n); if (this.pulled != null && this.panes[j]?.type !== 'new') this.pull(j); else this.go(j); };
+    if (e.key === 'Escape' && this.pulled != null) this.pull(null);
+    else if (e.key === 'Enter') { if (this.panes[f]?.type === 'new') this.create(); else if (this.pulled === f) this.openPane(f); else this.pull(f); }
+    else if (e.key === 'ArrowRight') step(1);
+    else if (e.key === 'ArrowLeft') step(-1);
     else if (e.key === 'Home') this.go(0);
-    else if (e.key === 'End') this.go(this.panes.length - 1);
-    else if (e.key === 'Enter') this.openPane(f);
+    else if (e.key === 'End') this.go(n - 1);
     else if (e.key === '/') { e.preventDefault(); this.search.focus(); return; }
     else if (e.key === ' ' && this.panes[f]?.room?.finished) this.playDraft(this.panes[f].room);
     else return;
@@ -396,6 +386,8 @@ export default class Home extends Feature {
 
   // ---- Doing ----
 
+  // Opens a song: its pane grows from where it stands to fill the window, in the song's colour,
+  // and the room appears through it.
   openPane(i) {
     const p = this.panes[i];
     if (!p) return;
@@ -404,9 +396,19 @@ export default class Home extends Feature {
     if (!room) return this.toast('The room view is switched off.');
     this.storage.set('front', p.room.id);
     const node = this.parts[i];
-    node.classList.add('opening');
+    const r = node.getBoundingClientRect();
+    const W = window.innerWidth; const H = window.innerHeight;
+    const veil = el('div', { class: 'hm-morph', style: p.room.color ? `--tint:${p.room.color}` : null, 'aria-hidden': 'true' });
+    document.body.append(veil);
     this.root.classList.add('leaving');
-    setTimeout(() => { room.open(p.room.id); node.classList.remove('opening'); this.root.classList.remove('leaving'); }, 240);
+    const from = `translate(${r.left}px, ${r.top}px) scale(${r.width / W}, ${r.height / H})`;
+    const grow = veil.animate([{ transform: from, opacity: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.22, .8, .24, 1)', fill: 'forwards' });
+    grow.finished.then(() => {
+      room.open(p.room.id);
+      requestAnimationFrame(() => {
+        veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-out', fill: 'forwards' }).finished.then(() => veil.remove());
+      });
+    });
   }
 
   playDraft(room) {
@@ -423,8 +425,18 @@ export default class Home extends Feature {
     for (const node of this.parts || []) {
       if (!node.play) continue;
       const on = !!s?.playing && s.key === `finished:${node.dataset.room}`;
-      if (node.play.classList.contains('on') !== on) { node.play.classList.toggle('on', on); node.play.replaceChildren(icon(on ? 'pause' : 'play')); }
+      node.play.classList.toggle('on', on);
+      node.play.setAttribute('aria-label', on ? 'Pause the draft' : 'Play the draft');
     }
+  }
+
+  lookSettings() {
+    const dens = Number(this.storage.get('density', 0.5));
+    const out = el('output', { class: 'hm-dens-v' }, densityName(dens));
+    return el('label', { class: 'hm-dens' }, el('span', {}, el('b', {}, 'Pane density'), el('small', {}, 'How close the songs stand on Home.')),
+      el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: dens, 'aria-label': 'Pane density',
+        oninput: (e) => { const v = Number(e.target.value); this.storage.set('density', v); out.textContent = densityName(v); this.kick(); } }),
+      out);
   }
 
   // Quick capture into Unsorted, without leaving Home.
@@ -452,7 +464,7 @@ export default class Home extends Feature {
   create() {
     const methods = this.m.methods();
     let chosen = methods[0]?.id || 'seed-to-song';
-    const d = ui.dialog({ title: 'New song', size: 'box', className: 'hm-newsong', onClose: () => d.element.remove() });
+    const d = ui.dialog({ title: 'Add a song', size: 'box', className: 'hm-newsong', onClose: () => d.element.remove() });
     const name = el('input', { type: 'text', class: 'field', id: 'new-song-title', placeholder: 'Working title', maxlength: '120' });
     const cards = methods.map((m) => el('button', { type: 'button', class: `method-card${m.id === chosen ? ' on' : ''}`, 'aria-pressed': String(m.id === chosen),
       onclick: (e) => { chosen = m.id; cards.forEach((c) => { c.classList.toggle('on', c === e.currentTarget); c.setAttribute('aria-pressed', String(c === e.currentTarget)); }); } },

@@ -1,11 +1,13 @@
 # Ripple: flowstate (built with Folio; app id `briktion`)
 
-A songwriting workspace. Home shows every song as a glass pane on a turning cylinder; each song's
+A songwriting workspace. Home shows every song as a pane of glass in a row like vertical blinds; each song's
 room is a canvas with its time scale (any angle, with sections), recordings with stacked takes,
 lyrics with alternative versions hung on moments of the song or of a recording, notes, pictures,
 and comments in layers. Desktop-first (`"frame": "workspace"`, Folio 1.18), still works on phones.
 
-**Read `folio/README.md` before changing anything** (slots, services, events, storage, the rules).
+**Read `folio/README.md` before changing anything** (slots, services, events, storage, the rules),
+and **`DESIGN.md` before changing how anything looks or moves** (simplicity, one material: glass,
+colour from the song, motion on springs, editor layout).
 
 ## Principles (from the core design)
 
@@ -23,7 +25,7 @@ lose a box: deleting what it hangs on re-hangs it or frees it in place · every 
 | `seed-to-song` | The first, general method (as data) and the sample song | material | adds to `methods` |
 | `recorder` | Voice memos from the microphone | | service `recorder` |
 | `room` | A song's workspace: canvas, time scale, strips, boxes, pins, rotate tool, panel, comments | material (player, recorder, seed-to-song) | service `room`; slot `room.tools` |
-| `home` | The songs as glass panes (skins: Glass cylinder, Close panes), Unsorted first, quick capture | material (room, player, recorder) | adds to `views` |
+| `home` | The songs as glass blinds (spring motion), Unsorted first, Add a song last, quick capture | material (room, player, recorder) | adds to `views`, `settings` |
 | `roomfile` | Save a room as a `.briktion` file (format 2) and open one (1 or 2) | material (room) | adds to `room.tools`, `header.buttons` |
 | `sync` | Firebase sign-in and Firestore sync of shared songs (items, links, comments, every file) | material (room) | adds to `account`, `room.tools`, `settings` |
 
@@ -31,7 +33,7 @@ lose a box: deleting what it hangs on re-hangs it or frees it in place · every 
 
 1. New work is a new feature folder (`python build.py new-feature <id> --requires material`).
 2. Talk to other features only through services, slots and events.
-3. Rules go in small files with tests (`model.js`, `geometry.js`, `schedule.js`, `cylinder.js`, `plan.js`, `bundle.js`, `pick.js`).
+3. Rules go in small files with tests (`model.js`, `geometry.js`, `schedule.js`, `blinds.js`, `miniature.js`, `plan.js`, `bundle.js`, `pick.js`).
 4. **Keep people's songs safe.** Never rename a saved key or a Firestore field; bring old data across
    with `this.storage.once(...)`. The app's `id` (`briktion`) and `native.appId` never change.
 5. Run `python build.py test` and fix everything before handing over.
