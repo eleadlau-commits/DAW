@@ -3,6 +3,13 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
+  { v: '0.14.1', date: '2026-12-09', notes: [
+    'Home: Add a song is back at the right end, and the songs stand in the order they were made, so a new song appears on the right beside Add a song. The row no longer reshuffles when you work on a song.',
+    'Each recording has a small fold button on its bar (shows on hover): fold it to a line, or open it back to its waveform.',
+    'A recording\'s play mark is now a plain dark triangle, like the song panes, instead of a white triangle on a dark dot.',
+    'The top bar\'s play button plays the song\'s draft, like the pane\'s play mark on Home, and is grey while the song has no draft. It is a plain dark triangle now too. Space still plays the recordings on the time scale when nothing is selected.',
+    'Buttons take the first press: panel close marks now have a full-size press area (before, only the thin cross itself counted), and a panel no longer redraws under your finger mid-press, which swallowed clicks.',
+    'On a phone: tap a panel tab to switch to it or its × to close it (taps did nothing before); swipe the panel sheet down to put it away; small dialogs close with a swipe down too.'] },
   { v: '0.14.0', date: '2026-12-09', notes: [
     'Home: Add a song is now the first pane, on the left; Unsorted comes next, then the songs, newest first, so a new song stands right beside it.',
     'Home: with a song pulled out, the next and back arrows (and the arrow keys) bring out the next song in its place.',

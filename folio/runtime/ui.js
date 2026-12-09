@@ -89,7 +89,7 @@ export function dialog({ title = '', className = '', size = 'full', onClose } = 
       content));
   element.addEventListener('click', (e) => { if (e.target === element) element.close(); }); // tap outside a box to close
   if (onClose) element.addEventListener('close', onClose);
-  if (size !== 'box') pullToClose(element);
+  pullToClose(element); // swipe down from the top to close (boxes too, on touch screens)
   document.body.append(element);
   return {
     element,
