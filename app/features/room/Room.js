@@ -111,9 +111,8 @@ export default class Room extends Feature {
     this.timeEl = el('span', { class: 'rp-time' }, '0:00');
     this.playBtn = el('button', { type: 'button', class: 'rp-play', title: 'Play the song (Space)', 'aria-label': 'Play the song', onclick: () => this.playSong() }, icon('play'));
     this.tools = {
-      select: b('select', 'Select and move (V)', () => this.setTool('select')),
+      select: b('select', 'Select, move and turn (V): drag the round handle above a selection to turn it', () => this.setTool('select')),
       hand: b('hand', 'Pan the canvas (H, or hold Space)', () => this.setTool('hand')),
-      rotate: b('rotate', 'Rotate tool (R): turn the time scale or what is selected to any angle', () => this.setTool('rotate')),
       comment: b('comment', 'Comment tool (C): click anything to comment on it, or empty canvas for a floating comment', () => this.setTool('comment')),
     };
     this.undoBtn = b('undo', 'Undo (Ctrl+Z)', () => this.m.undo(id));
@@ -483,8 +482,7 @@ export default class Room extends Feature {
     for (const [k, b] of Object.entries(this.tools)) b.classList.toggle('on', k === tool);
     this.stage.classList.toggle('tool-hand', tool === 'hand');
     this.stage.classList.toggle('tool-comment', tool === 'comment');
-    if (tool === 'rotate') this.rotate.openFor(this.cur.sel?.type === 'item' ? this.cur.sel.id : 'ruler');
-    else this.rotate.close();
+    this.rotate.follow(this.cur.sel); // the turn handle belongs to the selection tool
   }
 
   togglePanel() {
@@ -529,7 +527,6 @@ export default class Room extends Feature {
     const k = e.key.toLowerCase();
     if (k === 'v') this.setTool('select');
     else if (k === 'h') this.setTool('hand');
-    else if (k === 'r') this.setTool(this.cur.tool === 'rotate' ? 'select' : 'rotate');
     else if (k === 'c' && !mod) this.setTool(this.cur.tool === 'comment' ? 'select' : 'comment');
     else if (k === 'p') this.togglePanel();
     else if (k === '0') this.fit();
@@ -630,7 +627,6 @@ export default class Room extends Feature {
     });
     part.el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || this.cur.tool === 'hand' || this.spaceDown) return;
-      if (this.cur.tool === 'rotate') { this.rotate.openFor(id); this.select({ type: 'item', id }); return; }
       const item = this.m.item(id);
       const ruler = this.room.ruler;
       const f0 = G.stripFrame(ruler, item);
@@ -674,7 +670,6 @@ export default class Room extends Feature {
     part.el.addEventListener('dblclick', (e) => { if (!e.target.closest('.rp-pin, .rp-vers')) this.editInline(part, id); });
     part.el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || part.editing || this.cur.tool === 'hand' || this.spaceDown) return;
-      if (this.cur.tool === 'rotate') { this.rotate.openFor(id); this.select({ type: 'item', id }); return; }
       const item = this.m.item(id);
       const ruler = this.room.ruler;
       const recs = new Map(this.m.items(this.cur.id).map((i) => [i.id, i]));
@@ -771,7 +766,6 @@ export default class Room extends Feature {
     const c = () => this.cur;
     part.el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || this.cur.tool === 'hand' || this.spaceDown) return;
-      if (this.cur.tool === 'rotate') { this.rotate.openFor(id); this.select({ type: 'item', id }); return; }
       const item = this.m.item(id);
       drag(this.canvas, e, {
         onMove: (p, { dx, dy }) => { c().draft.set(id, { x: item.x + dx, y: item.y + dy }); this.layout(); },

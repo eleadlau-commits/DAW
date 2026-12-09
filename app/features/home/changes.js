@@ -3,6 +3,13 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
+  { v: '0.11.0', date: '2026-12-09', notes: [
+    'The panel column folds to icons from its own edge (double-click it, or drag it narrow); no separate button.',
+    'Folded, each icon opens just its own panel beside the rail.',
+    'Every panel tab shows its close mark, so the Timeline and others can be closed (middle-click works too).',
+    'Room files are now .ripple files; older .briktion files still open.',
+    'No separate rotate tool: whatever is selected has a small round handle above it to turn it. Exact angles are in Transform.',
+    'The tool rail and the panel rail share one look.'] },
   { v: '0.10.0', date: '2026-12-09', notes: [
     'Each pane\'s draft plays from its very edge: a triangle 20% down, its line as long as the draft.',
     'A song with no draft shows a grey triangle and a line fading out halfway.',
