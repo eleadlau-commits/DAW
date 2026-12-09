@@ -4,6 +4,14 @@ Every version of Ripple, newest first. The app shows the same list from the vers
 (app/features/home/changes.js). Each merged change raises `version` in app/app.json and adds an entry
 to both. Release tags are `v<version>`; CI's `build-N` tags count builds.
 
+## 0.12.0 (2026-12-09)
+- The room's top bar runs the full width, with both rails beneath it; Back to all songs is on the top bar.
+- An arrow at the top of the panel rail folds it; the top bar's hide-panels button is gone (P still hides them).
+- Home's floor line curves along the same arc the panes glide on.
+- Each pane's edge shows its own glass colour (grey for clear glass, the song's colour when it has one), not teal.
+- Menus, account and settings are frosted glass like the panes, with grey text.
+- One type system: Instrument Sans everywhere, lyrics included, on one scale of sizes.
+
 ## 0.11.1 (2026-12-09)
 - Fixed: the folded panel rail showed the word "null" under its last icon.
 - Fixed: a panel opened from the folded rail slid under the top bar.

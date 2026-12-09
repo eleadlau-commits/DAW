@@ -16,7 +16,7 @@ const poly = (pts) => pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join
 
 // Rough height of a text box, from its lines and size (the same box model as the room's).
 export function boxHeight(item) {
-  const size = item.size || (item.kind === 'lyrics' ? 17 : 15);
+  const size = item.size || (item.kind === 'lyrics' ? 16 : 14);
   const w = item.w || (item.kind === 'lyrics' ? 260 : 220);
   const text = item.text || '';
   const lines = String(text).split('\n').reduce((n, l) => n + Math.max(1, Math.ceil((l.length * size * 0.5) / Math.max(60, w - 24))), 0);

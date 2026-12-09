@@ -65,7 +65,7 @@ export default class Home extends Feature {
     this.search = el('input', { type: 'search', class: 'hm-search', placeholder: 'Search songs and lyrics', 'aria-label': 'Search songs and lyrics',
       oninput: (e) => { this.query = e.target.value.trim().toLowerCase(); this.pulled = null; this.draw(); this.jump(0); } });
     this.row = el('div', { class: 'hm-row' });
-    this.scene = el('div', { class: 'hm-scene', 'data-own-swipe': '' }, el('div', { class: 'hm-floor', 'aria-hidden': 'true' }), this.row);
+    this.scene = el('div', { class: 'hm-scene', 'data-own-swipe': '' }, this.floorSvg(), this.row);
     this.info = el('div', { class: 'hm-info', 'aria-live': 'polite' });
     const nav = (dir, label) => el('button', { type: 'button', class: `hm-nav hm-${dir < 0 ? 'prev' : 'next'}`, 'aria-label': label, title: label,
       onclick: () => this.go(nearest(this.target, this.panes.length) + dir) });
@@ -119,6 +119,35 @@ export default class Home extends Feature {
       this.thW = Math.max(28, this.TW / Math.max(1, this.panes?.length || 1));
       this.thumb.style.width = `${this.thW.toFixed(1)}px`;
     }
+    this.drawFloor();
+  }
+
+  // The floor line: not straight, but the arc the panes glide along, seen in the same perspective,
+  // so it runs under the foot of every pane.
+  floorSvg() {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'hm-floor'); svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = '<defs><linearGradient id="hm-floor-fade" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="currentColor" stop-opacity="0"/><stop offset=".22" stop-color="currentColor" stop-opacity="1"/><stop offset=".78" stop-color="currentColor" stop-opacity="1"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path fill="none" stroke="url(#hm-floor-fade)" stroke-width="1"/>';
+    this.floorPath = svg.querySelector('path');
+    return svg;
+  }
+
+  drawFloor() {
+    const pane = this.parts?.[0];
+    if (!this.floorPath || !pane) return;
+    const W = this.W; const PW = this.PW;
+    const H = pane.offsetHeight; const cy = pane.offsetTop + H / 2;
+    // As in layout(): the same radius, the same offset, the same perspective.
+    const R = Math.max(W * 0.3, PW * 1.05);
+    const base = PW * 0.14;
+    const pts = [];
+    for (let t = -W * 1.6; t <= W * 1.6; t += W / 60) {
+      const p = arc(t, R);
+      const k = PERSPECTIVE / (PERSPECTIVE - p.z);
+      pts.push(`${(W / 2 + (p.x + base) * k).toFixed(1)},${(cy + (H / 2) * k).toFixed(1)}`);
+    }
+    this.floorPath.setAttribute('d', `M${pts.join('L')}`);
   }
 
   // The panes in order: Unsorted, the songs (most recently worked on first), then Add a song.
@@ -302,7 +331,7 @@ export default class Home extends Feature {
     // The front pane stands a little right of the middle; pulled, it comes left, over the others,
     // to the middle.
     const base = PW * 0.14;
-    const R = Math.max(W * 0.3, PW * 1.05);
+    const R = Math.max(W * 0.3, PW * 1.05); // drawFloor uses the same
     const n = this.slats.length;
     for (const [i, s] of this.slats.entries()) {
       const d = i - this.pos;

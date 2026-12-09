@@ -35,7 +35,7 @@ export function appearancePanel(R) {
       out.push(section('Draw as', seg([['', `Song default (${LOOKS.find(([v]) => v === (room.stripLook || 'wave'))[1]})`], ...LOOKS], item.look || '', (v) => m.updateItem(item.id, { look: v || undefined }), 'Draw this recording as')));
     }
     if (item.kind === 'lyrics' || item.kind === 'words') {
-      const def = item.kind === 'lyrics' ? 17 : 15;
+      const def = item.kind === 'lyrics' ? 16 : 14;
       const size = el('small', {}, `${item.size || def}px`);
       out.push(section('Text', field('Size', el('div', { class: 'pn-size' },
         el('input', { type: 'range', min: '11', max: '40', step: '1', value: String(item.size || def), class: 'pn-range', 'aria-label': 'Text size',

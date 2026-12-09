@@ -162,7 +162,7 @@ export function makeBox(api) {
       node.style.width = `${item.w || (item.kind === 'lyrics' ? 260 : 220)}px`;
       node.className = `rp-box k-${item.kind}${selected ? ' sel' : ''}${pos.anchor ? ' hung' : ''}${editing ? ' editing' : ''}`;
       node.dataset.fate = fate || 'loose';
-      node.style.setProperty('--size', `${item.size || (item.kind === 'lyrics' ? 17 : 15)}px`);
+      node.style.setProperty('--size', `${item.size || (item.kind === 'lyrics' ? 16 : 14)}px`);
       if (item.color) node.style.setProperty('--kc', item.color); else node.style.removeProperty('--kc');
       kind.replaceChildren(icon(item.kind), label);
       at.textContent = time != null ? mmss(time) : '';

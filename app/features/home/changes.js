@@ -3,6 +3,13 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
+  { v: '0.12.0', date: '2026-12-09', notes: [
+    'The room\'s top bar runs the full width, with both rails beneath it; Back to all songs is on the top bar.',
+    'An arrow at the top of the panel rail folds it; the top bar\'s hide-panels button is gone (P still hides them).',
+    'Home\'s floor line curves along the same arc the panes glide on.',
+    'Each pane\'s edge shows its own glass colour (grey for clear glass, the song\'s colour when it has one), not teal.',
+    'Menus, account and settings are frosted glass like the panes, with grey text.',
+    'One type system: Instrument Sans everywhere, lyrics included, on one scale of sizes.'] },
   { v: '0.11.1', date: '2026-12-09', notes: ['Fixed: the folded panel rail showed the word "null" under its last icon.', 'Fixed: a panel opened from the folded rail slid under the top bar.'] },
   { v: '0.11.0', date: '2026-12-09', notes: [
     'The panel column folds to icons from its own edge (double-click it, or drag it narrow); no separate button.',
