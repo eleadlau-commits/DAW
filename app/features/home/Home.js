@@ -12,12 +12,13 @@
 //
 // Saved data: 'front' → the id of the pane last in the middle; 'density' → how close the panes
 // stand (0 to 1); 'order' → the song ids in the order chosen in Edit (songs not in it follow, in
-// the order they were made).
+// the order they were made); 'folded' → ids of albums shown as a single plate.
 
 import { Feature, ui, time } from 'folio';
 import { CHANGES } from './changes.js';
 import { lineLength, LINE_TOP, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf, arc, pullPath } from './blinds.js';
 import { wordmark } from './logo.js';
+import { units, moveUnit, moveInAlbum, moveInCollection, allAlbums } from './albums.js';
 
 const { el } = ui;
 const mmss = (t) => { const s = Math.max(0, Math.round(t || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -65,6 +66,7 @@ export default class Home extends Feature {
   mount(container) {
     this.search = el('input', { type: 'search', class: 'hm-search', placeholder: 'Search songs and lyrics', 'aria-label': 'Search songs and lyrics',
       oninput: (e) => { this.query = e.target.value.trim().toLowerCase(); this.pulled = null; if (this.editing) this.edit(false); this.draw(); this.jump(0); } });
+    this.libBtn = el('button', { type: 'button', class: 'hm-edit hm-libbtn', title: 'Library: every collection, album and song as folders', onclick: () => this.library() }, 'Library');
     this.editBtn = el('button', { type: 'button', class: 'hm-edit', title: 'Edit Home: reorder, rename or delete songs', 'aria-pressed': 'false', onclick: () => this.edit(!this.editing) }, 'Edit');
     this.row = el('div', { class: 'hm-row' });
     this.scene = el('div', { class: 'hm-scene', 'data-own-swipe': '' }, this.floorSvg(), this.row);
@@ -77,6 +79,7 @@ export default class Home extends Feature {
           el('button', { type: 'button', class: 'hm-ib', title: 'Menu: settings, room files, about', 'aria-label': 'Menu', onclick: () => this.app.shell.openMenu() }, icon('menu')),
           el('button', { type: 'button', class: 'hm-ib', title: 'Account', 'aria-label': 'Account', onclick: () => this.app.shell.openAccount?.() }, icon('account'))),
         el('label', { class: 'hm-find' }, icon('search'), this.search),
+        this.libBtn,
         this.editBtn,
         el('div', { class: 'hm-brand' }, wordmark({ size: 38 }),
           el('button', { type: 'button', class: 'hm-ver', title: 'What\'s new', onclick: () => this.whatsNew() }, `v${this.app.config.version}`))),
@@ -159,9 +162,27 @@ export default class Home extends Feature {
     const q = this.query;
     const songs = this.songOrder().filter((r) => !q || r.title.toLowerCase().includes(q) || this.m.items(r.id).some((i) => (i.text || '').toLowerCase().includes(q)));
     const out = [];
-    if (!q) out.push({ type: 'unsorted', room: this.m.unsorted() });
-    for (const r of songs) out.push({ type: 'song', room: r });
-    if (!q) out.push({ type: 'new' });
+    if (q) { for (const r of songs) out.push({ type: 'song', room: r }); return out; } // a search shows songs only
+    out.push({ type: 'unsorted', room: this.m.unsorted() });
+    // Albums: a solid plate where the album's first song would stand, then its songs (unless the
+    // album is folded into its plate).
+    const folded = new Set(this.storage.get('folded', []));
+    const album = (u, collection = null) => {
+      const shut = folded.has(u.id);
+      out.push({ type: 'album', album: u, folded: shut, collection });
+      if (!shut) u.songs.forEach((r, k) => out.push({ type: 'song', room: r, album: u, last: k === u.songs.length - 1 }));
+    };
+    for (const u of units(songs)) {
+      if (u.kind === 'song') out.push({ type: 'song', room: u.room });
+      else if (u.kind === 'album') album(u);
+      else {
+        // A collection: a thick block of albums, opening into them like an album opens into songs.
+        const shut = folded.has(u.id);
+        out.push({ type: 'collection', collection: u, folded: shut });
+        if (!shut) u.albums.forEach((a) => album(a, u));
+      }
+    }
+    out.push({ type: 'new' });
     return out;
   }
 
@@ -173,6 +194,116 @@ export default class Home extends Feature {
       const ia = at.has(a.id) ? at.get(a.id) : Infinity; const ib = at.has(b.id) ? at.get(b.id) : Infinity;
       return ia !== ib ? ia - ib : (a.created || 0) - (b.created || 0);
     });
+  }
+
+  // ---- Albums ----
+
+  albums() { return allAlbums(units(this.songOrder())); }
+  collections() { return units(this.songOrder()).filter((u) => u.kind === 'collection'); }
+
+  // Changes the collection on every album in it.
+  setCollection(id, changes) {
+    for (const r of this.m.rooms()) if (r.album?.collection?.id === id) this.m.updateRoom(r.id, { album: { ...r.album, collection: { ...r.album.collection, ...changes } } });
+  }
+
+  putInCollection(album, collection) {
+    for (const r of album.songs) {
+      const next = { ...r.album };
+      if (collection) next.collection = { id: collection.id, title: collection.title }; else delete next.collection;
+      this.m.updateRoom(r.id, { album: next });
+    }
+  }
+
+  newCollection(album) {
+    this.ask('New collection', 'Collection name', `"${album.title}" goes in first. Add more albums from Edit.`, 'Make the collection', (title) => {
+      this.putInCollection(album, { id: `co${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title: title || 'Untitled collection' });
+    });
+  }
+
+  removeCollection(c) {
+    for (const a of c.albums) this.putInCollection(a, null);
+    this.toast(`"${c.title}" is no longer a collection; its albums are still here.`);
+  }
+
+  shareMany(rooms, title) {
+    const sync = this.use('sync');
+    if (!sync?.shareMany) return this.toast('Sharing is switched off.');
+    sync.shareMany(rooms.map((r) => r.id), title);
+  }
+
+  // A small dialog asking for one name.
+  ask(title, label, hint, okLabel, done) {
+    const d = ui.dialog({ title, size: 'box', className: 'hm-newsong', onClose: () => d.element.remove() });
+    const name = el('input', { class: 'field', placeholder: label, maxlength: '80', 'aria-label': label });
+    const go = () => { const v = name.value.trim(); d.close(); done(v); };
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+    d.setContent(el('p', { class: 'hint' }, hint), name,
+      el('div', { class: 'hm-confirm-row' }, el('button', { type: 'button', class: 'btn', onclick: () => d.close() }, 'Cancel'),
+        el('button', { type: 'button', class: 'btn primary', onclick: go }, okLabel)));
+    d.open();
+    setTimeout(() => name.focus(), 50);
+  }
+
+  fold(albumId, shut) {
+    const folded = new Set(this.storage.get('folded', []));
+    if (shut ?? !folded.has(albumId)) folded.add(albumId); else folded.delete(albumId);
+    this.storage.set('folded', [...folded]);
+    this.draw();
+    this.infoKey = null; this.drawInfo();
+  }
+
+  // Changes the album on every song in it (each song carries its album: see albums.js).
+  setAlbum(albumId, changes) {
+    for (const r of this.m.rooms()) if (r.album?.id === albumId) this.m.updateRoom(r.id, { album: { ...r.album, ...changes } });
+  }
+
+  putInAlbum(room, album) {
+    if (!album) return this.m.updateRoom(room.id, { album: undefined });
+    this.m.updateRoom(room.id, { album: { id: album.id, title: album.title, ...(album.cover ? { cover: album.cover } : {}), ...(album.collection ? { collection: { ...album.collection } } : {}) } });
+  }
+
+  newAlbum(room) {
+    const d = ui.dialog({ title: 'New album', size: 'box', className: 'hm-newsong', onClose: () => d.element.remove() });
+    const name = el('input', { class: 'field', placeholder: 'Album name', maxlength: '80', 'aria-label': 'Album name' });
+    const go = () => {
+      const title = name.value.trim() || 'Untitled album';
+      const id = `al${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      d.close();
+      this.putInAlbum(room, { id, title });
+    };
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+    d.setContent(el('p', { class: 'hint' }, `"${room.title}" goes in first. Add more songs from Edit.`), name,
+      el('div', { class: 'hm-confirm-row' }, el('button', { type: 'button', class: 'btn', onclick: () => d.close() }, 'Cancel'),
+        el('button', { type: 'button', class: 'btn primary', onclick: go }, 'Make the album')));
+    d.open();
+    setTimeout(() => name.focus(), 50);
+  }
+
+  chooseCover(album) {
+    const input = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true });
+    input.addEventListener('change', async () => {
+      const file = input.files?.[0];
+      input.remove();
+      if (!file) return;
+      const blob = await coverImage(file);
+      const id = `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+      await this.m.putMedia(id, blob);
+      this.setAlbum(album.id, { cover: id });
+      this.toast('Cover set.');
+    });
+    document.body.append(input);
+    input.click();
+  }
+
+  removeAlbum(album) {
+    for (const r of album.songs) this.m.updateRoom(r.id, { album: undefined });
+    this.toast(`"${album.title}" is no longer an album; its songs are still here.`);
+  }
+
+  shareAlbum(album) {
+    const sync = this.use('sync');
+    if (!sync?.shareMany) return this.toast('Sharing is switched off.');
+    sync.shareMany(album.songs.map((r) => r.id), album.title);
   }
 
   // ---- Editing Home ----
@@ -192,12 +323,16 @@ export default class Home extends Feature {
   moveSong(dir) {
     const i = nearest(this.target, this.panes.length);
     const p = this.panes[i];
-    if (p?.type !== 'song') return;
-    const ids = this.songOrder().map((r) => r.id);
-    const k = ids.indexOf(p.room.id);
-    const j = k + dir;
-    if (k < 0 || j < 0 || j >= ids.length) return;
-    [ids[k], ids[j]] = [ids[j], ids[k]];
+    if (p?.type !== 'song' && p?.type !== 'album' && p?.type !== 'collection') return;
+    const list = units(this.songOrder());
+    // A song in an album moves within it, an album in a collection within that; anything loose
+    // (a song, an album, a collection) moves along the row.
+    const ids = p.type === 'collection' ? moveUnit(list, (u) => u.kind === 'collection' && u.id === p.collection.id, dir)
+      : p.type === 'album' && p.collection ? moveInCollection(list, p.album.id, dir)
+      : p.type === 'album' ? moveUnit(list, (u) => u.kind === 'album' && u.id === p.album.id, dir)
+      : p.album ? moveInAlbum(list, p.room.id, dir)
+        : moveUnit(list, (u) => u.kind === 'song' && u.room.id === p.room.id, dir);
+    if (!ids) return;
     this.storage.set('order', ids);
     this.draw();
     this.infoKey = null;
@@ -216,15 +351,56 @@ export default class Home extends Feature {
 
   // In Edit, the line under the row holds the front song's controls.
   editBar(p, i) {
+    const b = (label, cls, fn, opts = {}) => el('button', { type: 'button', class: `hm-eb ${cls}`, onclick: fn, ...opts }, label);
+    if (p?.type === 'album') {
+      const a = p.album;
+      const list = p.collection ? p.collection.albums : units(this.songOrder());
+      const k = list.findIndex((u) => u.kind === 'album' && u.id === a.id);
+      const cols = this.collections();
+      const pickC = el('select', { class: 'hm-ealbum', 'aria-label': 'Collection',
+        onchange: (e) => { const v = e.target.value; e.target.blur(); if (v === '+') { e.target.value = p.collection?.id || ''; this.newCollection(a); } else this.putInCollection(a, cols.find((c) => c.id === v) || null); } },
+        el('option', { value: '' }, 'No collection'), cols.map((c) => el('option', { value: c.id, selected: p.collection?.id === c.id }, c.title)), el('option', { value: '+' }, 'New collection…'));
+      const name = el('input', { class: 'hm-ename', value: a.title, maxlength: '80', 'aria-label': 'Album name',
+        onchange: (e) => { const t = e.target.value.trim(); if (t && t !== a.title) this.setAlbum(a.id, { title: t }); else e.target.value = a.title; },
+        onkeydown: (e) => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') e.target.value = a.title; e.target.blur(); e.stopPropagation(); } } });
+      return el('div', { class: 'hm-info-line hm-editbar' },
+        el('div', { class: 'hm-erow' },
+          b('‹ Move left', 'move', () => this.moveSong(-1), { disabled: k <= 0, title: 'Move the album left (Alt+←)' }),
+          name,
+          b('Move right ›', 'move', () => this.moveSong(1), { disabled: k >= list.length - 1, title: 'Move the album right (Alt+→)' }),
+          pickC,
+          b('Cover…', 'cover', () => this.chooseCover(a), { title: 'Choose a cover picture (PNG, JPEG, WebP)' }),
+          b('Unmake', 'del', () => this.removeAlbum(a), { title: 'Take the songs out of the album (they stay on Home)' })),
+        el('small', {}, `Album · ${a.songs.length} song${a.songs.length === 1 ? '' : 's'}${p.collection ? ` · in ${p.collection.title}` : ''}`));
+    }
+    if (p?.type === 'collection') {
+      const c = p.collection;
+      const list = units(this.songOrder());
+      const k = list.findIndex((u) => u.kind === 'collection' && u.id === c.id);
+      const name = el('input', { class: 'hm-ename', value: c.title, maxlength: '80', 'aria-label': 'Collection name',
+        onchange: (e) => { const t = e.target.value.trim(); if (t && t !== c.title) this.setCollection(c.id, { title: t }); else e.target.value = c.title; },
+        onkeydown: (e) => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') e.target.value = c.title; e.target.blur(); e.stopPropagation(); } } });
+      return el('div', { class: 'hm-info-line hm-editbar' },
+        el('div', { class: 'hm-erow' },
+          b('‹ Move left', 'move', () => this.moveSong(-1), { disabled: k <= 0, title: 'Move the collection left (Alt+←)' }),
+          name,
+          b('Move right ›', 'move', () => this.moveSong(1), { disabled: k >= list.length - 1, title: 'Move the collection right (Alt+→)' }),
+          b('Unmake', 'del', () => this.removeCollection(c), { title: 'Take the albums out of the collection (they stay on Home)' })),
+        el('small', {}, `Collection · ${c.albums.length} album${c.albums.length === 1 ? '' : 's'}`));
+    }
     if (p?.type !== 'song') {
       return el('div', { class: 'hm-info-line hm-editbar' },
         el('span', {}, p?.type === 'new' ? 'Add a song always stays at the right end.' : 'Unsorted always stays first.'),
         el('small', {}, 'Go to a song to move, rename or delete it'));
     }
     const room = p.room;
-    const songs = this.panes.filter((x) => x.type === 'song');
-    const k = songs.indexOf(p);
-    const b = (label, cls, fn, opts = {}) => el('button', { type: 'button', class: `hm-eb ${cls}`, onclick: fn, ...opts }, label);
+    const list = units(this.songOrder());
+    const peers = p.album ? p.album.songs : list;
+    const k = p.album ? p.album.songs.indexOf(room) : list.findIndex((u) => u.kind === 'song' && u.room.id === room.id);
+    const albums = this.albums();
+    const pick = el('select', { class: 'hm-ealbum', 'aria-label': 'Album',
+      onchange: (e) => { const v = e.target.value; e.target.blur(); if (v === '+') { e.target.value = room.album?.id || ''; this.newAlbum(room); } else this.putInAlbum(room, albums.find((a) => a.id === v) || null); } },
+      el('option', { value: '' }, 'No album'), albums.map((a) => el('option', { value: a.id, selected: room.album?.id === a.id }, a.title)), el('option', { value: '+' }, 'New album…'));
     const name = el('input', { class: 'hm-ename', value: room.title, maxlength: '120', 'aria-label': 'Song name',
       onchange: (e) => { const t = e.target.value.trim(); if (t && t !== room.title) this.m.renameRoom(room.id, t); else e.target.value = room.title; },
       onkeydown: (e) => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') e.target.value = room.title; e.target.blur(); e.stopPropagation(); } } });
@@ -232,9 +408,10 @@ export default class Home extends Feature {
       el('div', { class: 'hm-erow' },
         b('‹ Move left', 'move', () => this.moveSong(-1), { disabled: k <= 0, title: 'Move left (Alt+←)' }),
         name,
-        b('Move right ›', 'move', () => this.moveSong(1), { disabled: k >= songs.length - 1, title: 'Move right (Alt+→)' }),
+        b('Move right ›', 'move', () => this.moveSong(1), { disabled: k >= peers.length - 1, title: 'Move right (Alt+→)' }),
+        pick,
         b('Delete', 'del', () => this.confirmDelete(room), { title: 'Delete this song' })),
-      el('small', {}, `Song ${k + 1} of ${songs.length}`));
+      el('small', {}, p.album ? `Song ${k + 1} of ${peers.length} in ${p.album.title}` : 'A song'));
   }
 
   draw() {
@@ -270,7 +447,7 @@ export default class Home extends Feature {
     this.ticks(); // a redrawn pane shows at once whether its draft is playing
   }
 
-  key_(p) { return p ? (p.room?.id || p.type) : null; }
+  key_(p) { return p ? (p.type === 'album' ? `album:${p.album.id}` : p.type === 'collection' ? `collection:${p.collection.id}` : p.room?.id || p.type) : null; }
 
   pane(p, i) {
     if (p.type === 'new') {
@@ -278,6 +455,8 @@ export default class Home extends Feature {
         el('div', { class: 'hm-glass' },
           el('div', { class: 'hm-addin' }, el('span', { class: 'hm-plus' }, icon('plus')), el('b', {}, 'Add a song'), el('small', {}, 'The end of the row'))));
     }
+    if (p.type === 'album') return this.albumPlate(p, i);
+    if (p.type === 'collection') return this.collectionBlock(p, i);
     const room = p.room;
     const items = this.m.items(room.id).filter((x) => !x.binned);
     const unsorted = p.type === 'unsorted';
@@ -332,12 +511,149 @@ export default class Home extends Feature {
         el('div', { class: 'hm-counts' }, ...Object.entries(counts).filter(([, n]) => n).map(([k, n]) => el('span', { class: `k-${k}` }, el('i'), `${n} ${names[k]}${n === 1 ? '' : 's'}`))),
         tints);
     }
-    const node = el('div', { class: `hm-pane t-${p.type}${room.color ? ' tinted' : ''}`, 'data-i': i, 'data-room': room.id, style: room.color ? `--tint:${room.color}` : null },
+    const node = el('div', { class: `hm-pane t-${p.type}${room.color ? ' tinted' : ''}${p.album ? ' in-album' : ''}${p.last ? ' album-end' : ''}`, 'data-i': i, 'data-room': room.id, style: room.color ? `--tint:${room.color}` : null },
       el('div', { class: 'hm-glass' },
         el('h2', { class: 'hm-name' }, unsorted ? 'Unsorted' : room.title),
         face), pin);
     node.play = play;
     return node;
+  }
+
+  // An album: a solid, dark plate (dark comes in through albums; light stays with the songs being
+  // made), its cover on the face, its edge standing proud of the glass around it.
+  albumPlate(p, i) {
+    const a = p.album;
+    const cover = el('div', { class: 'hm-cover' });
+    if (a.cover) this.m.mediaUrl(a.cover).then((u) => { if (u) cover.style.backgroundImage = `url("${u}")`; });
+    const act = (label, fn, cls = '') => { const btn = el('button', { type: 'button', class: `hm-q ${cls}`, onclick: (e) => { e.stopPropagation(); fn(); } }, label); btn.addEventListener('pointerdown', (e) => e.stopPropagation()); return btn; };
+    const n = a.songs.length;
+    const face = el('div', { class: 'hm-face hm-aface' },
+      el('div', { class: 'hm-acount' }, `${n} song${n === 1 ? '' : 's'}`),
+      el('ol', { class: 'hm-alist' }, a.songs.slice(0, 8).map((r) => el('li', {}, r.title))),
+      el('div', { class: 'hm-quick' },
+        act(p.folded ? 'Open the album' : 'Fold into one plate', () => this.fold(a.id)),
+        act('Share the album', () => this.shareAlbum(a)),
+        act('Save as a file', () => this.saveFile(a.songs, a.title, 'album')),
+        act(a.cover ? 'Change cover' : 'Choose a cover', () => this.chooseCover(a))));
+    const node = el('div', { class: `hm-pane t-album${p.folded ? ' folded' : ''}${a.cover ? ' has-cover' : ''}`, 'data-i': i, 'data-album': a.id },
+      el('div', { class: 'hm-glass hm-plate' }, cover, el('div', { class: 'hm-shade' }),
+        el('h2', { class: 'hm-name' }, a.title), face),
+      el('div', { class: 'hm-stack', 'aria-hidden': 'true' }));
+    node.play = null;
+    return node;
+  }
+
+  // A collection: a much thicker block, its depth showing as the stacked edges of its albums.
+  collectionBlock(p, i) {
+    const c = p.collection;
+    const act = (label, fn) => { const btn = el('button', { type: 'button', class: 'hm-q', onclick: (e) => { e.stopPropagation(); fn(); } }, label); btn.addEventListener('pointerdown', (e) => e.stopPropagation()); return btn; };
+    const songs = c.albums.flatMap((a) => a.songs);
+    const covers = el('div', { class: 'hm-ccovers' }, c.albums.slice(0, 4).map((a) => {
+      const t = el('i', { title: a.title });
+      if (a.cover) this.m.mediaUrl(a.cover).then((u) => { if (u) t.style.backgroundImage = `url("${u}")`; });
+      return t;
+    }));
+    const face = el('div', { class: 'hm-face hm-aface' },
+      covers,
+      el('div', { class: 'hm-acount' }, `${c.albums.length} album${c.albums.length === 1 ? '' : 's'} · ${songs.length} song${songs.length === 1 ? '' : 's'}`),
+      el('ol', { class: 'hm-alist' }, c.albums.slice(0, 8).map((a) => el('li', {}, a.title))),
+      el('div', { class: 'hm-quick' },
+        act(p.folded ? 'Open the collection' : 'Fold into one block', () => this.fold(c.id)),
+        act('Share the collection', () => this.shareMany(songs, c.title)),
+        act('Save as a file', () => this.saveFile(songs, c.title, 'collection'))));
+    const node = el('div', { class: `hm-pane t-collection${p.folded ? ' folded' : ''}`, 'data-i': i, 'data-collection': c.id, style: `--depth:${Math.min(34, 14 + c.albums.length * 5)}px` },
+      el('div', { class: 'hm-block-side', 'aria-hidden': 'true' }),
+      el('div', { class: 'hm-glass hm-plate hm-block' }, el('div', { class: 'hm-shade' }), el('h2', { class: 'hm-name' }, c.title), face));
+    node.play = null;
+    return node;
+  }
+
+  // ---- The Library: the plain folder tree ----
+
+  // Goes to a pane by its key, opening the album and collection it is in first.
+  reveal(key, { pull = false } = {}) {
+    if (this.editing) this.edit(false);
+    if (this.query) { this.search.value = ''; this.query = ''; }
+    const list = units(this.songOrder());
+    const folded = new Set(this.storage.get('folded', []));
+    const open = (id) => folded.delete(id);
+    for (const u of list) {
+      if (u.kind === 'collection') {
+        if (key === `collection:${u.id}`) continue;
+        for (const a of u.albums) {
+          if (key === `album:${a.id}`) open(u.id);
+          if (a.songs.some((r) => r.id === key)) { open(u.id); open(a.id); }
+        }
+      } else if (u.kind === 'album' && u.songs.some((r) => r.id === key)) open(u.id);
+    }
+    this.storage.set('folded', [...folded]);
+    this.draw();
+    const i = this.panes.findIndex((p) => this.key_(p) === key);
+    if (i < 0) return;
+    if (pull) this.pull(i); else this.go(i);
+  }
+
+  library() {
+    const d = ui.dialog({ title: 'Library', size: 'box', className: 'hm-library', onClose: () => d.element.remove() });
+    const shut = new Set(this.storage.get('libShut', []));
+    let dragged = null; // { kind: 'song'|'album', unit }
+    const draw = () => {
+      const list = units(this.songOrder());
+      const go = (key, pull) => { d.close(); this.reveal(key, { pull }); };
+      const toggle = (id) => { if (shut.has(id)) shut.delete(id); else shut.add(id); this.storage.set('libShut', [...shut]); draw(); };
+      const drop = (onto) => ({
+        ondragover: (e) => { if (!dragged) return; const ok = onto.kind === 'album' ? dragged.kind === 'song' : onto.kind === 'collection' ? dragged.kind === 'album' : onto.kind === 'root'; if (ok) { e.preventDefault(); e.currentTarget.classList.add('drop'); } },
+        ondragleave: (e) => e.currentTarget.classList.remove('drop'),
+        ondrop: (e) => {
+          e.preventDefault(); e.currentTarget.classList.remove('drop');
+          const g = dragged; dragged = null;
+          if (!g) return;
+          if (onto.kind === 'album' && g.kind === 'song') this.putInAlbum(g.unit, onto.unit);
+          else if (onto.kind === 'collection' && g.kind === 'album') this.putInCollection(g.unit, onto.unit);
+          else if (onto.kind === 'root') { if (g.kind === 'song') this.putInAlbum(g.unit, null); else this.putInCollection(g.unit, null); }
+          setTimeout(draw, 50);
+        },
+      });
+      const drag = (kind, unit) => ({ draggable: 'true', ondragstart: (e) => { dragged = { kind, unit }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', kind); }, ondragend: () => { dragged = null; } });
+      const twist = (id) => el('button', { type: 'button', class: `lb-twist${shut.has(id) ? '' : ' open'}`, 'aria-label': shut.has(id) ? 'Open' : 'Close', onclick: (e) => { e.stopPropagation(); toggle(id); } });
+      const songRow = (r, depth) => el('div', { class: 'lb-row lb-song', style: `--d:${depth}`, ...drag('song', r), onclick: () => go(r.id, true) },
+        el('i', { class: 'lb-chip' }), el('span', {}, r.title), r.finished ? el('small', {}, 'draft') : null);
+      const albumRows = (a, depth) => {
+        const chip = el('i', { class: 'lb-chip' });
+        if (a.cover) this.m.mediaUrl(a.cover).then((u) => { if (u) chip.style.backgroundImage = `url("${u}")`; });
+        return [el('div', { class: 'lb-row lb-album', style: `--d:${depth}`, ...drag('album', a), ...drop({ kind: 'album', unit: a }), onclick: () => go(`album:${a.id}`) },
+          twist(a.id), chip, el('span', {}, a.title), el('small', {}, `${a.songs.length}`)),
+        ...(shut.has(a.id) ? [] : a.songs.map((r) => songRow(r, depth + 1)))];
+      };
+      const rows = [];
+      for (const u of list) {
+        if (u.kind === 'song') rows.push(songRow(u.room, 0));
+        else if (u.kind === 'album') rows.push(...albumRows(u, 0));
+        else {
+          rows.push(el('div', { class: 'lb-row lb-collection', style: '--d:0', ...drop({ kind: 'collection', unit: u }), onclick: () => go(`collection:${u.id}`) },
+            twist(u.id), el('i', { class: 'lb-chip' }), el('span', {}, u.title), el('small', {}, `${u.albums.length} album${u.albums.length === 1 ? '' : 's'}`)));
+          if (!shut.has(u.id)) for (const a of u.albums) rows.push(...albumRows(a, 1));
+        }
+      }
+      const n = this.m.items(this.m.unsorted()?.id).length;
+      const all = list.flatMap((u) => (u.kind === 'song' ? [u.room] : u.kind === 'album' ? u.songs : u.albums.flatMap((a) => a.songs)));
+      d.setContent(
+        el('div', { class: 'lb-tree', role: 'tree' },
+          el('div', { class: 'lb-row lb-unsorted', style: '--d:0', onclick: () => go(this.m.unsorted()?.id) }, el('i', { class: 'lb-chip' }), el('span', {}, 'Unsorted'), el('small', {}, `${n}`)),
+          rows.length ? rows : el('p', { class: 'hint' }, 'No songs yet.'),
+          el('div', { class: 'lb-root', ...drop({ kind: 'root' }) }, 'Drop here to take something out of its album or collection')),
+        el('div', { class: 'hm-confirm-row lb-foot' },
+          el('small', { class: 'lb-tip' }, 'Drag a song onto an album, or an album onto a collection.'),
+          el('button', { type: 'button', class: 'btn', onclick: () => { d.close(); this.saveFile(all, 'Ripple library', 'library'); } }, 'Save everything as a file')));
+    };
+    draw();
+    d.open();
+  }
+
+  saveFile(rooms, title, kind) {
+    const rf = this.use('roomfile');
+    if (!rf?.saveMany) return this.toast('Room files are switched off.');
+    rf.saveMany(rooms.map((r) => r.id), title, kind);
   }
 
   quick(ic, label, fn, cls = '') {
@@ -359,12 +675,15 @@ export default class Home extends Feature {
     }
     let parts = [];
     if (p?.type === 'new') parts = [el('b', {}, 'Add a song'), el('span', {}, 'Click the last pane, or press Enter')];
+    else if (p?.type === 'collection') { const n = p.collection.albums.length; parts = [el('b', {}, p.collection.title), el('span', {}, `Collection · ${n} album${n === 1 ? '' : 's'}${p.folded ? ' · folded' : ''}`)]; }
+    else if (p?.type === 'album') { const n = p.album.songs.length; parts = [el('b', {}, p.album.title), el('span', {}, `Album · ${n} song${n === 1 ? '' : 's'}${p.folded ? ' · folded' : ''}`)]; }
     else if (p?.type === 'unsorted') { const n = this.m.items(p.room.id).length; parts = [el('b', {}, 'Unsorted'), el('span', {}, `${n} loose idea${n === 1 ? '' : 's'}`)]; }
     else if (p) {
       const room = p.room; const method = this.m.method(room.method);
       parts = [el('b', {}, room.title), el('span', {}, [method?.name, `worked on ${time.ago ? time.ago(room.updated) : new Date(room.updated).toLocaleDateString()}`, room.shared ? 'shared' : null].filter(Boolean).join(' · '))];
     }
-    const line = el('div', { class: 'hm-info-line' }, parts, p && p.type !== 'new' ? el('small', {}, this.pulled === i ? 'Click again to open' : 'Click to pull out') : null);
+    const again = p?.type === 'album' || p?.type === 'collection' ? (p.folded ? `Click again to open the ${p.type}` : 'Click again to fold it') : 'Click again to open';
+    const line = el('div', { class: 'hm-info-line' }, parts, p && p.type !== 'new' ? el('small', {}, this.pulled === i ? again : 'Click to pull out') : null);
     // The words cross-fade rather than snap.
     for (const old of [...this.info.children]) { old.classList.add('out'); setTimeout(() => old.remove(), 260); }
     this.info.append(line);
@@ -582,6 +901,8 @@ export default class Home extends Feature {
     const p = this.panes[i];
     if (!p) return;
     if (p.type === 'new') return this.create();
+    if (p.type === 'album') { this.pull(null, false); return this.fold(p.album.id); }
+    if (p.type === 'collection') { this.pull(null, false); return this.fold(p.collection.id); }
     const room = this.use('room');
     if (!room) return this.toast('The room view is switched off.');
     this.storage.set('front', p.room.id);
@@ -677,7 +998,7 @@ export default class Home extends Feature {
       this.storage.set('front', room.id);
       this.use('room')?.open(room.id);
     };
-    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
     d.setContent(
       el('label', { class: 'label', for: 'new-song-title' }, 'Title'), name,
       methods.length > 1 ? [el('p', { class: 'label' }, 'Method'), el('div', { class: 'method-list' }, cards)] : null,
@@ -685,4 +1006,19 @@ export default class Home extends Feature {
     d.open();
     setTimeout(() => name.focus(), 30);
   }
+}
+
+// A cover picture, made square-ish and small enough to share with every song in the album.
+async function coverImage(file) {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const side = 900;
+    const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size < 600_000) return file;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const png = file.type === 'image/png';
+    return (await new Promise((r) => canvas.toBlob(r, png ? 'image/png' : 'image/jpeg', 0.88))) || file;
+  } catch { return file; }
 }

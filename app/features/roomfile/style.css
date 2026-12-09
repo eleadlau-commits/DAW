@@ -1,0 +1,6 @@
+/* Save as a file: two choices, full workspace or listening copy. */
+.rf-choices { display: grid; gap: 8px; margin-top: 12px; }
+.rf-choice { display: grid; gap: 3px; text-align: left; padding: 12px 14px; border-radius: 8px; border: 1px solid rgba(42, 48, 55, .14); background: rgba(255, 255, 255, .55); color: var(--text); cursor: pointer; font: inherit; }
+.rf-choice:hover { background: rgba(255, 255, 255, .9); border-color: rgba(42, 48, 55, .3); }
+.rf-choice b { font-size: var(--fs-m); font-weight: 600; }
+.rf-choice span { font-size: var(--fs-s); color: var(--text-2); line-height: 1.45; }

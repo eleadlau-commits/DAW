@@ -50,6 +50,7 @@ export function renew(bundle, newId) {
     layers: (r.layers || []).map((l) => ({ ...l, id: id(l.id, 'y') })),
     finished: r.finished ? { ...r.finished, media: id(r.finished.media, 'm') } : null,
   };
+  if (r.album?.cover) room.album = { ...r.album, cover: id(r.album.cover, 'm') };
   delete room.shared; delete room.owner; delete room.members;
   const items = bundle.items.map((i) => {
     const out = { ...i, id: id(i.id, 'i'), room: room.id, tags: (i.tags || []).map((t) => id(t, 'g')) };

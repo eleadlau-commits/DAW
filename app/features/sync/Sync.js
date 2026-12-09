@@ -33,7 +33,9 @@ export default class Sync extends Feature {
     this.add('header.status', { order: 50, text: () => (this.user ? (this.rooms.size ? `${this.rooms.size} shared` : '') : '') });
     this.add('settings', { id: 'sync', title: 'Shared songs', order: 40, render: () => this.settings() });
     this.add('room.tools', { id: 'share', label: 'Share this song', icon: 'people', order: 10, onClick: (id) => this.openShare(id) });
-    this.on('material:changed', ({ room }) => this.changed(room));
+    this.on('material:changed', ({ room }) => { this.changed(room); this.albumShare(room); });
+    // Albums: Home shares a whole album (every song in it) through here.
+    this.provide('sync', { shareMany: (roomIds, title) => this.openShareMany(roomIds, title) });
     this.on('app:ready', () => { if (this.config) this.connect().catch((e) => this.fail(e)); });
   }
 
@@ -218,19 +220,36 @@ export default class Sync extends Feature {
 
   // ---- Sharing ----
 
-  async share(roomId, email) {
+  async share(roomId, email, { quiet = false } = {}) {
     const local = this.m.snapshot(roomId);
     if (!local) return;
     const ref = this.fb.db.collection('rooms').doc(roomId);
     const r = this.rooms.get(roomId);
-    const members = [...new Set([...(r?.doc?.members || [this.me]), lower(email)])];
+    const add = (Array.isArray(email) ? email : [email]).map(lower);
+    const members = [...new Set([...(r?.doc?.members || [this.me]), ...add])];
     if (!r) {
       // First share: the room goes up whole, owned by whoever shared it.
       await ref.set({ ...diff({ room: null }, local).writes[0][1], members, owner: this.me });
     } else {
       await ref.update({ members });
     }
-    this.toast(`Shared with ${email}.`);
+    if (!quiet) this.toast(`Shared with ${add.join(', ')}.`);
+  }
+
+  // A song put in an album that is shared goes to the same people (the album's songs carry the
+  // album: see home/albums.js). Runs once per song per session.
+  albumShare(roomId) {
+    if (!roomId || this.applying || !this.user || !this.verified || this.rooms.has(roomId)) return;
+    const album = this.m.room(roomId)?.album?.id;
+    if (!album) return;
+    this.albumTried ||= new Set();
+    if (this.albumTried.has(roomId)) return;
+    const members = new Set();
+    for (const r of this.m.rooms()) if (r.id !== roomId && r.album?.id === album) for (const e of this.rooms.get(r.id)?.doc?.members || []) members.add(e);
+    members.delete(this.me);
+    if (!members.size) return;
+    this.albumTried.add(roomId);
+    this.share(roomId, [...members], { quiet: true }).catch((e) => this.fail(e));
   }
 
   async unshare(roomId, email) {
@@ -312,6 +331,38 @@ export default class Sync extends Feature {
         input, error,
         el('div', { class: 'row sync-buttons' }, el('button', { type: 'button', class: 'btn primary', onclick: go }, members.length ? 'Add' : 'Share')),
         ui.hint('They sign in to Briktion with that email to see it.', { small: true }));
+    };
+    draw();
+    d.open();
+  }
+
+  // Shares every song of an album with one email; songs added to the album later follow on their own.
+  async openShareMany(roomIds, title) {
+    if (!this.config) return this.needSetup();
+    if (!this.user || !this.verified) return this.openAccount();
+    const d = ui.dialog({ title: 'Share the album', size: 'box', className: 'sync-share', onClose: () => d.element.remove() });
+    const error = ui.errorBox();
+    const draw = () => {
+      const members = new Set();
+      for (const id of roomIds) for (const e of this.rooms.get(id)?.doc?.members || []) members.add(e);
+      members.delete(this.me);
+      const input = el('input', { type: 'email', class: 'field', id: 'sync-share-email', placeholder: 'Their email', autocomplete: 'email' });
+      const go = async () => {
+        error.show(null);
+        if (!isEmail(input.value)) return error.show('That doesn\'t look like an email address.');
+        try {
+          for (const id of roomIds) await this.share(id, input.value, { quiet: true });
+          this.toast(`"${title}" shared with ${input.value.trim()}.`);
+          setTimeout(draw, 600);
+        } catch (e) { this.fail(e); error.show(this.status); }
+      };
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+      d.setContent(
+        members.size ? el('div', { class: 'sync-members' }, [...members].map((m) => el('div', { class: 'sync-member' }, el('span', {}, m))))
+          : ui.hint(`Add an email and every song in "${title}" (${roomIds.length}) is shared with them, cover and all. Songs you add to the album later are shared too.`),
+        input, error,
+        el('div', { class: 'row sync-buttons' }, el('button', { type: 'button', class: 'btn primary', onclick: go }, members.size ? 'Add' : 'Share')),
+        ui.hint('They sign in with that email to see it.', { small: true }));
     };
     draw();
     d.open();

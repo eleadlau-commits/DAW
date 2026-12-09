@@ -4,6 +4,17 @@ Every version of Ripple, newest first. The app shows the same list from the vers
 (app/features/home/changes.js). Each merged change raises `version` in app/app.json and adds an entry
 to both. Release tags are `v<version>`; CI's `build-N` tags count builds.
 
+## 0.17.0 (2026-12-09)
+- Collections: a much thicker, darker block holding albums, its depth striped with the albums' edges. It opens into its albums and folds back into one block like an album does. In Edit, put an album in a collection or start a new one; rename, move or unmake a collection.
+- Library (beside Edit): the plain folder tree of collections, albums and songs, in the glass and plate look. Click anything to go straight to it (its album and collection open on the way); drag a song onto an album or an album onto a collection to move it.
+- New .ripple files: one file with two layers inside, the writing (every take, lyric, note, picture and comment) and the listening (the finished drafts, in order, with covers). Save a song, an album, a collection or everything as a full workspace or a small listening copy. Audio and pictures are stored as themselves (mp3, wav, png...), not as text. Older .ripple and .briktion files still open.
+- Fixed: with many songs, panes could cover the buttons in Home's top bar.
+
+## 0.16.0 (2026-12-09)
+- Albums: a solid, dark plate on Home with a cover picture (PNG, JPEG or WebP), standing taller than the glass panes. Its songs stand right after it; click the plate twice (or Enter) to fold them into the one plate, and again to open it.
+- In Edit, put a song in an album or start a new one from the song's album menu; on the plate, rename it, choose its cover, move the whole album along the row, or unmake it (the songs stay).
+- Share the album (on the pulled-out plate) shares every song in it with one email, cover included; songs added to a shared album later are shared with the same people automatically.
+
 ## 0.15.0 (2026-12-09)
 - Edit Home: press Edit beside the search to arrange the songs. Bring a song to the front and move it left or right (Alt+arrow keys work too), rename it in place, or delete it (it asks first). The order is kept; Unsorted stays first and Add a song last. Press Done (or Enter or Esc) to finish.
 

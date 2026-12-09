@@ -5,7 +5,7 @@
 //   room    { id, kind: 'song'|'unsorted', title, method, color, tags: [{ id, name, color }],
 //             ruler: { x, y, angle, seconds, pps }, markers: [{ id, t, name }],
 //             layers: [{ id, name, created, hidden? }], finished: { media, mime, seconds, name }|null,
-//             created, updated }
+//             album?: { id, title, cover? } (the album it is in; cover: a media id), created, updated }
 //   item    { id, room, kind, x, y, angle, w?, color?, size?, tags: [ids], binned?, created, updated }
 //     words, lyrics: text (the chosen version's words), versions: [{ id, text, created }], active,
 //                    anchor: { to: 'ruler'|recordingId, t, dx, dy } | null
@@ -123,6 +123,8 @@ export function mediaOf(world, roomId) {
   }
   const f = roomOf(world, roomId)?.finished;
   if (f?.media) out.add(f.media);
+  const cover = roomOf(world, roomId)?.album?.cover; // the cover of the album the song is in
+  if (cover) out.add(cover);
   return out;
 }
 
