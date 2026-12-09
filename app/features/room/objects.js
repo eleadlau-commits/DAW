@@ -65,19 +65,25 @@ export function makeStrip(api) {
   const takes = el('button', { type: 'button', class: 'rp-takes', title: 'Takes: click to flip to the next one' });
   const play = el('button', { type: 'button', class: 'rp-splay', 'aria-label': 'Play this recording' }, icon('play'));
   const dur = el('span', { class: 'rp-sdur' });
+  // Folds the strip to a line, or opens it back to its waveform (the same choice as Appearance's
+  // Draw as, for this recording).
+  const fold = el('button', { type: 'button', class: 'rp-sfold' });
   const dots = el('div', { class: 'rp-cdots' });
   const head = el('div', { class: 'rp-shead', hidden: true });
   const empty = el('div', { class: 'rp-sempty', hidden: true }, 'Empty strip: record a take');
-  const node = el('div', { class: 'rp-strip k-memo' }, wave, empty, dots, head, el('div', { class: 'rp-sbar' }, play, name, takes, dur));
-  for (const b of [play, takes]) b.addEventListener('pointerdown', (e) => e.stopPropagation());
+  const node = el('div', { class: 'rp-strip k-memo' }, wave, empty, dots, head, el('div', { class: 'rp-sbar' }, play, name, takes, dur, fold));
+  for (const b of [play, takes, fold]) b.addEventListener('pointerdown', (e) => e.stopPropagation());
   let drawn = '';
   return {
-    el: node, play, takes,
+    el: node, play, takes, fold,
     update({ item, frame, selected, fate, comments = [], hiddenLayers = new Set(), look = 'wave' }) {
       place(node, frame.origin.x, frame.origin.y, frame.angle);
       // 'line': the recording drawn simply, as its length with a triangle to play it (as a song's
       // length shows on its pane on Home); 'wave': its waveform.
       node.classList.toggle('look-line', look === 'line');
+      const tip = look === 'line' ? 'Show the waveform' : 'Fold to a line';
+      fold.title = tip; fold.setAttribute('aria-label', tip);
+      fold.replaceChildren(icon(look === 'line' ? 'audio' : 'minus'));
       node.style.width = `${frame.width}px`;
       node.style.height = `${STRIP_H}px`;
       node.classList.toggle('sel', !!selected);
