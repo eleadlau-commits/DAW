@@ -33,6 +33,7 @@ export default class Material extends Feature {
       KINDS: M.KINDS,
       UNSORTED: M.UNSORTED,
       TAG_COLORS: M.TAG_COLORS,
+      ROOM_TINTS: M.ROOM_TINTS,
       headline: M.headline,
       seconds: M.seconds,
       get world() { return self.world; },

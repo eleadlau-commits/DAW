@@ -25,6 +25,19 @@ from the corner. Hover lifts a pane a little out along its own plane; a click pu
 then shows its content; a click on the pulled pane opens the room. Esc or a click on empty space
 pushes it back. Settings → Look → Pane density (saved as 'density', 0 to 1) sets the spacing.
 
+## Song colour and the canvas on the pane
+
+Each song can have a colour (room.color, one of the material service's ROOM_TINTS, or none for
+clear glass). Pick it from the swatches on a pulled-out pane or in the room's Song panel; it tints
+the pane's glass and name, and the room's accent, canvas wash and force fields.
+
+Every pane holds its room's canvas in miniature (the room service's `miniature(id)`, drawn by
+room/miniature.js from the real positions and angles): faint through the glass in the crate, clear
+once pulled out. A room with nothing on it yet shows no miniature.
+
+Close panes is the default look, and its quiet glass styling also covers the menu, dialogs and
+Settings (the "app-wide" block at the end of style.css).
+
 ## Mark and wordmark (logo.js)
 
 One rule: **one pane, one shift.** A single upright pane of glass stands over the R of "Ripple",

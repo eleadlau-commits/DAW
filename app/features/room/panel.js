@@ -65,6 +65,10 @@ function songPanel(R, room) {
   const body = [];
   body.push(section('Title', el('input', { class: 'pn-input pn-big', value: room.title, maxlength: '120', onchange: (e) => m.renameRoom(id, e.target.value) })));
   body.push(section('Tags', tagEditor(R, room)));
+  body.push(section('Colour', el('div', { class: 'pn-swatches pn-tints' }, [null, ...m.ROOM_TINTS].map((c) => el('button', {
+    type: 'button', class: `pn-sw${(room.color || null) === c ? ' on' : ''}${c ? '' : ' none'}`, style: c ? `--c:${c}` : null,
+    title: c ? 'Tint this song\'s pane and room' : 'Clear glass', 'aria-label': c ? `Tint ${c}` : 'No tint', onclick: () => m.updateRoom(id, { color: c }),
+  })))));
 
   const r = room.ruler;
   body.push(section('Time scale',

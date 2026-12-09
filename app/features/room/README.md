@@ -33,3 +33,9 @@ One song's workspace, full screen (`app.shell.showScreen('room', …)`, `#song-<
 - Keys: Space play/pause, V/H/R, P panel, Delete, Ctrl/⌘+Z and Shift+Ctrl/⌘+Z, Esc, + − 0.
 
 Rules with tests: `geometry.js` (ruler and strip frames, anchors, drops, snapping).
+
+## Song colour and miniature
+
+`room.color` (set on Home or in the Song panel) tints the room: `--tint`, the accent, the canvas
+wash and the force fields. The `room` service also offers `miniature(id)`: an SVG of the room's
+canvas (time scale, sections, strips, boxes, pictures) for its pane on Home; see miniature.js.
