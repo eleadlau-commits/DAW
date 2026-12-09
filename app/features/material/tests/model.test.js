@@ -129,6 +129,24 @@ test('comments sit on the canvas, re-anchor to anything, and go in the active la
   assert.equal(M.mend(JSON.parse(JSON.stringify(w))).comments.length, 0, 'comments went with their layer');
 });
 
+test('shifting after a moment, and snapping hung words to sections', () => {
+  const { w, room } = setup();
+  const a = M.makeItem(w, room.id, { kind: 'lyrics', text: 'a' });
+  const b = M.makeItem(w, room.id, { kind: 'lyrics', text: 'b' });
+  M.setAnchor(w, a.id, { to: 'ruler', t: 5 });
+  M.setAnchor(w, b.id, { to: 'ruler', t: 21, level: true });
+  M.addMarker(w, room.id, 20, 'Chorus');
+  assert.equal(b.anchor.level, true);
+  M.setAnchor(w, b.id, { to: 'ruler', t: 21 });
+  assert.equal(b.anchor.level, true, 'level is kept when re-hung');
+  assert.ok(M.shiftAfter(w, room.id, 10, 2) >= 2);
+  assert.deepEqual([a.anchor.t, b.anchor.t, room.markers.find((k) => k.name === 'Chorus').t], [5, 23, 22]);
+  M.snapToSections(w, room.id, [b.id]);
+  assert.equal(b.anchor.t, 22);
+  M.shiftAfter(w, room.id, 0, -50, { markers: false });
+  assert.equal(a.anchor.t, 0, 'never before 0');
+});
+
 test('fates: on the ruler is in the song; its roots feed it', () => {
   const { w, room } = setup();
   const seed = M.makeItem(w, room.id, { kind: 'words', text: 'theme' });

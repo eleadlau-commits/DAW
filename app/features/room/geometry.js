@@ -50,11 +50,12 @@ export const stripPoint = (frame, t, across = frame.height / 2) => onLine(frame.
 export function anchorPlace(ruler, item, recById) {
   const a = item.anchor;
   if (!a) return null;
-  if (a.to === 'ruler') return { point: rulerPoint(ruler, a.t), angle: ruler.angle };
+  // A level anchor keeps the box upright instead of turning it with what it hangs on.
+  if (a.to === 'ruler') return { point: rulerPoint(ruler, a.t), angle: a.level ? 0 : ruler.angle };
   const rec = recById(a.to);
   if (!rec) return null;
   const f = stripFrame(ruler, rec);
-  return { point: stripPoint(f, Math.min(a.t, Math.max(MIN_STRIP_SECONDS, rec.seconds || 0)), 0), angle: f.angle };
+  return { point: stripPoint(f, Math.min(a.t, Math.max(MIN_STRIP_SECONDS, rec.seconds || 0)), 0), angle: a.level ? 0 : f.angle };
 }
 
 // A box's top-left on the canvas: hung (anchor point + its offset turned with the frame) or free.
