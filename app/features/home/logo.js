@@ -1,6 +1,6 @@
 // Ripple's mark and wordmark: one rule, used everywhere.
 //
-//   One pane, one shift. A single upright pane of glass stands over the R. Its width is 0.42 of
+//   One pane, one shift. A single upright pane of glass stands over the R. Its width is 0.36 of
 //   the type size (the R's stem and the start of its bowl); it runs a little above the cap height
 //   and below the baseline. Whatever is behind the pane moves right by 0.07 of the type size and
 //   softens. Nothing else is added: no colour, no gradient, no outline.

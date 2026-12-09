@@ -5,6 +5,8 @@
 @font-face { font-family: "Instrument Sans"; src: url("fonts/instrument-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 @font-face { font-family: "Instrument Serif"; src: url("fonts/instrument-serif-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Instrument Serif"; src: url("fonts/instrument-serif-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+/* The wordmark's letters only (R i p l e), cut from Archivo with its weight and width axes. */
+@font-face { font-family: "Ripple Mark"; src: url("fonts/archivo-ripple.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: block; }
 
 :root {
   color-scheme: dark;

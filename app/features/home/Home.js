@@ -4,7 +4,8 @@
 // for its length on a log scale whose head plays the latest draft. Unsorted comes first, for ideas
 // with no song yet; a last pane starts a new song.
 //
-// Saved data: 'front' → the id of the pane last in front.
+// Saved data: 'front' → the id of the pane last in front; 'skin' → the look; 'density' → how close
+// the panes stand in Close panes (0 to 1).
 
 import { Feature, ui, time } from 'folio';
 import { arc, logShare, front, clarity, within } from './cylinder.js';
@@ -33,8 +34,11 @@ const ICON = {
 // html[data-skin] for its own look.
 const SKINS = {
   cylinder: { name: 'Glass cylinder', about: 'Panes standing round a turning cylinder, soft light behind them.' },
-  panes: { name: 'Close panes', about: 'Simple and close up: thin glass panes overlapping edge to edge, the one in front opened out.' },
+  panes: { name: 'Close panes', about: 'Close up, like flicking through glass records in a crate: hover to lift one, click to pull it out.' },
 };
+// Close panes: every pane in the crate is turned this far from facing you, all the same way.
+const CRATE_ANGLE = 54;
+const densityName = (v) => (v < 0.25 ? 'Airy' : v < 0.6 ? 'Even' : v < 0.85 ? 'Close' : 'Packed');
 const icon = (name) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = ICON[name] || ''; return s; };
 
 export default class Home extends Feature {
@@ -96,6 +100,7 @@ export default class Home extends Feature {
   }
 
   draw() {
+    this.pulled = null;
     if (!this.cyl || this.dragging) return;
     const was = this.panes?.[front(this.pos, this.panes.length)];
     const wasId = was?.room?.id || was?.type;
@@ -194,44 +199,57 @@ export default class Home extends Feature {
     this.drawInfo(this.panes[f]);
   }
 
-  // Close panes: an archive of glass records seen from very close. Every pane stands full height,
-  // nearly edge on, a few pixels behind the next, so they overlap like sleeves in a crate; the one
-  // in front is pulled forward and turned to face you. Empty sleeves fill the crate past both ends.
+  // Close panes: an archive of glass records seen from close up. Every pane is turned by the same
+  // angle, parallel to the next, like records in a crate seen from the corner: none of them points
+  // at the centre. Hovering lifts a pane a little out of the crate; clicking pulls it out along its
+  // own plane, still at that angle, and only then shows what is on it. Clicking it again opens it.
+  // Density (Settings → Look) sets how close the panes stand.
   turnPanes(instant) {
     const n = this.panes.length;
     const W = this.scene.clientWidth || 1000;
     const PW = this.parts?.[0]?.offsetWidth || 400;
-    const EDGE = 81; // how far a pane in the crate is turned from facing you
-    const half = PW / 2;
-    const open = half + half * Math.cos((EDGE * Math.PI) / 180) + 22; // clear of the front pane
-    const gap = Math.max(16, Math.min(26, W / 60)); // between panes in the crate
+    const gap = this.paneGap(PW);
     this.cyl.classList.toggle('instant', instant || !!this.dragging);
     this.cyl.style.transform = 'none';
+    this.cyl.style.setProperty('--hover-out', `${Math.round(PW * 0.1)}px`);
+    this.cyl.style.setProperty('--pull-out', `${Math.round(PW * 0.62)}px`);
     const f = front(this.pos, n);
+    if (this.pulled != null && this.pulled >= n) this.pulled = null;
+    // The pulled pane comes out toward you and to the right; start the row a little left so it
+    // ends up in the middle of the window.
+    const shiftX = -PW * 0.62 * Math.cos((CRATE_ANGLE * Math.PI) / 180) * (this.pulled != null ? 1 : 0.4);
     const place = (node, d) => {
-      const a = Math.max(-1, Math.min(1, d));
-      const x = a * open + (d - a) * gap;
-      const turnY = -a * EDGE;
-      const z = -Math.abs(a) * 60 - (Math.abs(d) - Math.abs(a)) * 1.5;
-      node.style.transform = `translateX(${x}px) translateZ(${z}px) rotateY(${turnY}deg)`;
-      node.style.zIndex = String(1000 - Math.round(Math.abs(d) * 10));
+      const x = d * gap + shiftX;
+      node.style.transform = `translateX(${x.toFixed(1)}px) rotateY(${-CRATE_ANGLE}deg) translateX(var(--out, 0px))`;
       return x;
     };
     this.parts?.forEach((node, i) => {
-      const d = i - this.pos;
-      const x = place(node, d);
-      node.style.setProperty('--clear', clarity(d * 0.35).toFixed(3));
-      node.classList.toggle('front', i === f);
-      node.style.pointerEvents = Math.abs(x) > W / 2 + 40 ? 'none' : '';
-      node.setAttribute('aria-hidden', String(i !== f));
+      const x = place(node, i - this.pos);
+      const pulled = i === this.pulled;
+      node.style.setProperty('--clear', clarity((i - this.pos) * 0.12).toFixed(3));
+      node.classList.toggle('front', pulled);
+      node.classList.toggle('pulled', pulled);
+      node.style.pointerEvents = Math.abs(x) > W / 2 + PW ? 'none' : '';
+      node.setAttribute('aria-hidden', String(!pulled && i !== f));
     });
     for (const g of this.ghosts || []) {
-      const d = g.i - this.pos;
-      place(g.node, d);
+      place(g.node, g.i - this.pos);
       g.node.style.opacity = String(Math.max(0, 0.55 - Math.abs(g.i < 0 ? g.i : g.i - (n - 1)) * 0.035));
     }
     [...this.dots.children].forEach((d, i) => d.classList.toggle('on', i === f));
-    this.drawInfo(this.panes[f]);
+    this.drawInfo(this.panes[this.pulled ?? f]);
+  }
+
+  // Space between panes in the crate, from the density setting (0 = airy, 1 = tightly packed).
+  paneGap(PW) {
+    const d = Math.max(0, Math.min(1, Number(this.storage.get('density', 0.5))));
+    return Math.max(10, PW * (0.42 - 0.35 * d));
+  }
+
+  pull(i) {
+    if (this.skin !== 'panes') return;
+    this.pulled = i;
+    if (i != null) this.go(i); else this.turn();
   }
 
   // Empty sleeves past both ends of the crate (Close panes only).
@@ -249,7 +267,7 @@ export default class Home extends Feature {
   }
 
   // How far a drag moves the turn by one pane.
-  unit() { return this.skin === 'panes' ? 90 : W * 0.9; }
+  unit() { return this.skin === 'panes' ? this.paneGap(this.parts?.[0]?.offsetWidth || 400) : W * 0.9; }
 
   setSkin(k) {
     if (!SKINS[k] || k === this.skin) return;
@@ -265,9 +283,15 @@ export default class Home extends Feature {
   }
 
   skinSettings() {
+    const dens = Number(this.storage.get('density', 0.5));
+    const out = el('output', { class: 'hm-dens-v' }, densityName(dens));
     return el('div', { class: 'hm-skinset' }, Object.entries(SKINS).map(([k, v]) => el('label', { class: 'hm-skinrow' },
       el('input', { type: 'radio', name: 'ripple-skin', value: k, checked: k === this.skin, onchange: () => this.setSkin(k) }),
-      el('span', {}, el('b', {}, v.name), el('small', {}, v.about)))));
+      el('span', {}, el('b', {}, v.name), el('small', {}, v.about)))),
+      el('label', { class: 'hm-dens' }, el('span', {}, el('b', {}, 'Pane density'), el('small', {}, 'How close the panes stand in Close panes.')),
+        el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: dens, 'aria-label': 'Pane density',
+          oninput: (e) => { const v = Number(e.target.value); this.storage.set('density', v); out.textContent = densityName(v); if (this.skin === 'panes') this.turn(true); } }),
+        out));
   }
 
   go(i, remember = true) {
@@ -300,7 +324,7 @@ export default class Home extends Feature {
       const mv = (ev) => {
         const dx = ev.clientX - start.x;
         if (!moved && Math.abs(dx) < 6) return;
-        moved = true; this.dragging = true;
+        moved = true; this.dragging = true; if (this.pulled != null) { this.pulled = null; }
         const now = performance.now();
         v = (ev.clientX - last.x) / Math.max(1, now - last.t);
         last = { x: ev.clientX, t: now };
@@ -311,7 +335,14 @@ export default class Home extends Feature {
         sc.removeEventListener('pointermove', mv); sc.removeEventListener('pointerup', up); sc.removeEventListener('pointercancel', up);
         this.dragging = false;
         if (moved) { this.go(this.pos - v * (this.skin === 'panes' ? 4.5 : 3.2)); return; }
-        if (!pane || ev.type !== 'pointerup') return;
+        if (ev.type !== 'pointerup') return;
+        if (this.skin === 'panes') {
+          if (!pane || pane.classList.contains('hm-ghost')) { if (this.pulled != null) this.pull(null); return; }
+          const i = Number(pane.dataset.i);
+          if (i === this.pulled) this.openPane(i); else this.pull(i);
+          return;
+        }
+        if (!pane) return;
         const i = Number(pane.dataset.i);
         if (i === front(this.pos, this.panes.length)) this.openPane(i); else this.go(i);
       };
@@ -320,7 +351,7 @@ export default class Home extends Feature {
     sc.addEventListener('wheel', (e) => {
       e.preventDefault();
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      this.pos = within(this.pos + d / (this.skin === 'panes' ? 90 : 260), this.panes.length, 0.4);
+      this.pos = within(this.pos + d / (this.skin === 'panes' ? Math.max(40, this.unit() * 1.2) : 260), this.panes.length, 0.4);
       this.dragging = true; this.turn(true); this.dragging = false;
       clearTimeout(this.wheelT);
       this.wheelT = setTimeout(() => this.go(this.pos), 140);
@@ -331,8 +362,11 @@ export default class Home extends Feature {
     if (!this.root?.isConnected || this.root.offsetParent === null || this.use('room')?.current || document.querySelector('dialog[open]')) return;
     if (e.target.matches?.('input, textarea, select')) { if (e.key === 'Escape') e.target.blur(); return; }
     const f = front(this.pos, this.panes?.length || 0);
-    if (e.key === 'ArrowRight') this.go(f + 1);
-    else if (e.key === 'ArrowLeft') this.go(f - 1);
+    const panes = this.skin === 'panes';
+    if (panes && e.key === 'Escape' && this.pulled != null) this.pull(null);
+    else if (panes && e.key === 'Enter') { if (this.pulled === f) this.openPane(f); else this.pull(f); }
+    else if (e.key === 'ArrowRight') panes && this.pulled != null ? this.pull(f + 1) : this.go(f + 1);
+    else if (e.key === 'ArrowLeft') panes && this.pulled != null ? this.pull(f - 1) : this.go(f - 1);
     else if (e.key === 'Home') this.go(0);
     else if (e.key === 'End') this.go(this.panes.length - 1);
     else if (e.key === 'Enter') this.openPane(f);

@@ -24,10 +24,10 @@
 
 /* The mark and wordmark (logo.js): one pane, one shift. Every length is a fraction of the type
    size (1em = --ts), so the lockup scales as one piece. Colour is the text colour only. */
-.rp-logo { --pane-x: -.05em; --pane-w: .42em; --shift: .07em; --edge: calc(var(--pane-x) + var(--pane-w));
+.rp-logo { --pane-x: .02em; --pane-w: .36em; --shift: .07em; --edge: calc(var(--pane-x) + var(--pane-w));
   display: inline-flex; color: var(--text); font-size: var(--ts, 34px); line-height: 1; }
-.rp-wordmark { flex-direction: column; align-items: flex-start; gap: .2em; }
-.rp-wm-word, .rp-mark { font-family: var(--font-display); font-weight: 400; white-space: nowrap; }
+.rp-wordmark { flex-direction: column; align-items: flex-start; gap: .1em; }
+.rp-wm-word, .rp-mark { font-family: 'Ripple Mark', var(--font); font-weight: 560; font-stretch: 116%; letter-spacing: -.012em; white-space: nowrap; }
 /* The real R keeps its width but is drawn by ::before, hidden where the pane stands. */
 .rp-gr { position: relative; display: inline-block; color: transparent; }
 .rp-gr::before { content: 'R'; position: absolute; inset: 0; color: var(--text);
@@ -40,8 +40,8 @@
 .rp-gr-pane::before { content: attr(data-l); position: absolute; top: .12em; left: calc(var(--shift) - var(--pane-x) - max(1px, .016em));
   color: var(--text); opacity: .72; filter: blur(.006em); }
 /* The descriptor hangs from the pane's left edge. */
-.rp-wm-sub { font-family: var(--font); font-size: .21em; font-weight: 600; letter-spacing: .34em; text-transform: uppercase;
-  color: var(--text-2, var(--muted)); margin-left: calc(var(--pane-x) / .21); }
+.rp-wm-sub { font-family: var(--font-display); font-style: italic; font-size: .36em; font-weight: 400; letter-spacing: .06em;
+  color: var(--text-2, var(--muted)); margin-left: calc(var(--pane-x) / .36); line-height: 1; }
 .hm-find { margin-left: auto; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; width: min(320px, 34vw); border-radius: 19px;
   background: var(--glass); border: 1px solid var(--glass-edge); color: var(--muted); backdrop-filter: blur(10px); }
 .hm-find:focus-within { border-color: var(--accent); color: var(--text); }
@@ -221,7 +221,14 @@ html[data-skin="panes"] .hm-glass::before { display: none; }
 html[data-skin="panes"] .hm-cyl { transform-style: preserve-3d; }
 html[data-skin="panes"] .hm-pane.front .hm-glass { background: linear-gradient(90deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, .45)); border-right-color: rgba(42, 48, 55, .22); box-shadow: 0 24px 60px rgba(42, 48, 55, .1); }
 html[data-skin="panes"] .hm-pane.front:hover .hm-glass { transform: none; }
-html[data-skin="panes"] .hm-pane:not(.front) .hm-side, html[data-skin="panes"] .hm-pane:not(.front) .hm-pic { opacity: 0; transition: opacity .3s; }
+/* Hover lifts a pane a little out of the crate; a pulled pane slides most of the way out. Both move
+   along the pane's own plane (the --out step comes after the turn in its transform). */
+html[data-skin="panes"] .hm-pane:not(.hm-ghost):hover { --out: var(--hover-out); }
+html[data-skin="panes"] .hm-pane.pulled, html[data-skin="panes"] .hm-pane.pulled:hover { --out: var(--pull-out); }
+html[data-skin="panes"] .hm-pane:not(.hm-ghost) { cursor: pointer; }
+html[data-skin="panes"] .hm-cyl:not(.instant) .hm-pane { transition: transform .45s cubic-bezier(.2, .9, .25, 1), opacity .4s; }
+html[data-skin="panes"] .hm-pane:not(.front) :is(.hm-side, .hm-pic, .hm-newin, .hm-loosen, .hm-quick) { opacity: 0; transition: opacity .3s; pointer-events: none; }
+html[data-skin="panes"] .hm-pane.pulled .hm-glass { background: linear-gradient(90deg, rgba(250, 251, 252, .94), rgba(246, 248, 250, .86)); }
 html[data-skin="panes"] .hm-name { padding-top: 80px; padding-bottom: 100px; font-size: 14px; }
 html[data-skin="panes"] .hm-side { padding-top: 90px; padding-bottom: 110px; }
 html[data-skin="panes"] .hm-pin { padding-top: 90px; padding-bottom: 110px; width: 36px; }
@@ -265,3 +272,9 @@ html[data-skin="panes"] .hm-info b { font-family: var(--font); font-weight: 500;
 html[data-skin="panes"] .hm-dot { background: rgba(42, 48, 55, .15); }
 html[data-skin="panes"] .hm-dot.on { background: var(--text); }
 @media (max-width: 680px) { html[data-skin="panes"] .hm-nav { display: block; } html[data-skin="panes"] .hm-top { flex-wrap: wrap; } }
+
+/* Settings → Look: pane density */
+.hm-dens { display: grid; grid-template-columns: 1fr 160px 56px; align-items: center; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line, rgba(127,127,127,.2)); }
+.hm-dens span { display: flex; flex-direction: column; gap: 2px; }
+.hm-dens small { color: var(--muted); }
+.hm-dens-v { font-size: 13px; color: var(--muted); text-align: right; }

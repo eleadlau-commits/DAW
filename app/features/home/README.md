@@ -18,6 +18,13 @@ and misty: thin frosted panes overlapping close up, the front one opened out; in
 and quiet the Träumerei way, words floating without cards).
 Saved data: 'front' (the pane last in front), 'skin'.
 
+## Close panes: the crate
+
+Every pane is turned by the same angle (54°), parallel to the next, like records in a crate seen
+from the corner. Hover lifts a pane a little out along its own plane; a click pulls it out and only
+then shows its content; a click on the pulled pane opens the room. Esc or a click on empty space
+pushes it back. Settings → Look → Pane density (saved as 'density', 0 to 1) sets the spacing.
+
 ## Mark and wordmark (logo.js)
 
 One rule: **one pane, one shift.** A single upright pane of glass stands over the R of "Ripple",
@@ -25,7 +32,10 @@ the same object the home screen is made of. Behind the pane the R moves right by
 type size and softens, which is what glass does to what is behind it. Nothing else is added: no
 colour, no gradient, no outline, only the text colour.
 
-- Pane width 0.42 of the type size, starting 0.05 left of the R; a bright left edge, a faint right one.
-- The mark is the R with its pane; the wordmark is "Ripple" with the same pane; "FLOWSTATE"
-  hangs from the pane's left edge in spaced capitals at 0.21 of the type size.
+- Pane width 0.36 of the type size, starting at the R's stem; a bright left edge, a faint right one.
+- "Ripple" is set in Archivo (wide, weight 560, width 116%): squat and blocky, little contrast.
+  Only its five letters ship (app/fonts/archivo-ripple.woff2, 3 KB, OFL).
+- The mark is the R with its pane; the wordmark is "Ripple" with the same pane; "flowstate"
+  hangs from the pane's left edge in Instrument Serif italic at 0.36 of the type size: hard
+  glass above, soft flow below.
 - All lengths are in em, so the lockup scales as one piece and works in both skins.
