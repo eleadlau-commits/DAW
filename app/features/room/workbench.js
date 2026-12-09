@@ -76,7 +76,7 @@ export class Workbench {
     this.right.classList.toggle('iconic', L.right.iconic && !this.phone);
     this.right.classList.toggle('empty', !right.length);
     this.right.style.setProperty('--wb-w', `${L.right.w}px`);
-    // The rail collapses from its own left edge, with no separate button: double-click the edge, or
+    // The rail also folds from its own left edge: double-click the edge, or
     // drag it narrow, to fold the panels to icons; double-click or drag it out to open them again.
     // Folded, each icon opens only its own panel, beside the rail.
     const grip = el('div', { class: 'wb-grip v', title: L.right.iconic ? 'Drag out or double-click to open the panels' : 'Drag to resize · drag narrow or double-click to fold to icons' });
@@ -90,15 +90,18 @@ export class Workbench {
       L.right.w = Math.max(240, Math.min(560, raw));
       this.right.style.setProperty('--wb-w', `${L.right.w}px`);
     });
+    // An arrow at the top of the rail folds the panels to icons, or opens them again.
+    const arrow = el('button', { type: 'button', class: `wb-fold${L.right.iconic ? ' out' : ''}`, title: L.right.iconic ? 'Open the panels' : 'Fold the panels to icons',
+      'aria-label': L.right.iconic ? 'Open the panels' : 'Fold the panels to icons', onclick: () => this.fold(!L.right.iconic) }, el('i'));
     if (L.right.iconic && !this.phone) {
-      this.right.replaceChildren(grip,
+      this.right.replaceChildren(grip, el('div', { class: 'wb-icons wb-foldrow' }, arrow),
         ...right.map((G) => el('div', { class: 'wb-icons' }, G.panels.map((id) => el('button', { type: 'button', class: `wb-icon${this.fly === id ? ' on' : ''}`, 'data-panel': id,
           title: this.panels.get(id).title, 'aria-label': this.panels.get(id).title, 'aria-expanded': String(this.fly === id),
           onclick: (e) => this.openFly(this.fly === id ? null : id, e.currentTarget) }, icon(this.panels.get(id).icon))))),
         ...[this.flyNode()].filter(Boolean)); // no flyout open: nothing (replaceChildren would write "null")
     } else {
       this.fly = null;
-      this.right.replaceChildren(grip, el('div', { class: 'wb-bar' }, el('span', { class: 'wb-ws' }, this.presets[this.ws].label)),
+      this.right.replaceChildren(grip, el('div', { class: 'wb-bar' }, el('span', { class: 'wb-ws' }, this.presets[this.ws].label), this.phone ? null : arrow),
         el('div', { class: 'wb-stack' }, right.map((G) => this.group(G, 'right'))));
     }
     this.bottom.classList.toggle('empty', !bottom.length);

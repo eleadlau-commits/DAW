@@ -2,9 +2,8 @@
    ripple of accent and a red for recording. Light mode is the same glass by day. Each kind of
    material keeps its colour so a busy room still reads at a glance. Features use these names. */
 
+@font-face { font-family: "Instrument Serif"; src: url("fonts/instrument-serif-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; } /* only for "Flowstate" in the logo */
 @font-face { font-family: "Instrument Sans"; src: url("fonts/instrument-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
-@font-face { font-family: "Instrument Serif"; src: url("fonts/instrument-serif-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Instrument Serif"; src: url("fonts/instrument-serif-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
 
 :root {
   color-scheme: dark;
@@ -39,7 +38,14 @@
   --tab-ink: #c9cdd8;
   --glow: #46d1e0;
   --font: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
+  /* One type system (E, 2026-12-09): one family, Instrument Sans, everywhere, lyrics included, with
+     one scale of sizes. --font-display stays as a name for older rules and is the same family. */
+  --font-display: var(--font);
+  --fs-xs: 10.5px; /* labels in spaced capitals */
+  --fs-s: 12px;    /* small print, hints */
+  --fs-m: 13.5px;  /* body, panels, fields */
+  --fs-l: 15px;    /* lyrics, names */
+  --fs-xl: 18px;   /* a title */
   --shape: 14px;
   --shape-btn: 10px;
   --shape-sm: 6px;

@@ -125,7 +125,6 @@ export default class Room extends Feature {
 
     this.railFoot = el('div', { class: 'rp-rail-foot' });
     this.left = el('nav', { class: 'rp-left', 'aria-label': 'Tools' },
-      el('button', { type: 'button', class: 'rp-home', title: 'Back to all songs (Esc)', 'aria-label': 'Back to all songs', onclick: () => this.close() }, icon('back')),
       el('div', { class: 'rp-rail-group' }, ...Object.values(this.tools)),
       el('div', { class: 'rp-rail-group' },
         add('memo', 'Record a take', () => this.record(), 'rp-rec'),
@@ -136,11 +135,12 @@ export default class Room extends Feature {
       this.railFoot);
     this.options = el('div', { class: 'rp-options', 'aria-hidden': 'true' });
     this.top = el('header', { class: 'rp-top' },
+      el('div', { class: 'rp-group rp-back' }, el('button', { type: 'button', class: 'rp-tb rp-home', title: 'Back to all songs (Esc)', 'aria-label': 'Back to all songs', onclick: () => this.close() }, icon('back'))),
       el('div', { class: 'rp-group rp-transport' }, this.playBtn, this.timeEl),
       el('div', { class: 'rp-group rp-name' }, this.titleEl),
       this.options,
       el('div', { class: 'rp-group rp-hist' }, this.undoBtn, this.redoBtn, b('minus', 'Zoom out (−)', () => this.canvas.zoomBy(1 / 1.25)), this.zoomEl, b('plus', 'Zoom in (+)', () => this.canvas.zoomBy(1.25)), b('fit', 'Fit everything in view (0)', () => this.fit())),
-      el('div', { class: 'rp-group rp-more' }, ...extra, this.windowButton(), b('panel', 'Show or hide the panels (P)', () => this.togglePanel(), 'rp-ptoggle')));
+      el('div', { class: 'rp-group rp-more' }, ...extra, this.windowButton()));
 
     this.stage = el('div', { class: 'rp-stage', 'data-own-swipe': '' });
     this.lines = document.createElementNS(NS, 'svg');
@@ -186,7 +186,7 @@ export default class Room extends Feature {
     this.panel.classList.add('rp-panel');
     this.fab = el('button', { type: 'button', class: 'rp-fab', 'aria-label': 'Show the panels', onclick: () => this.togglePanel() }, icon('panel'));
     this.stage.append(this.fab);
-    this.node = el('div', { class: `rp-room${this.panelOpen ? '' : ' no-panel'}` }, this.left, el('div', { class: 'rp-main' }, this.top, this.stage, this.wb.bottom), this.panel, this.wb.floats);
+    this.node = el('div', { class: `rp-room${this.panelOpen ? '' : ' no-panel'}` }, this.top, this.left, el('div', { class: 'rp-main' }, this.stage, this.wb.bottom), this.panel, this.wb.floats);
     this.wb.host = this.node;
     new ResizeObserver(() => this.room && this.wb.isOpen('timeline') && this.wb.draw(['timeline'])).observe(this.wb.bottom);
     this.rotate = new RotateTool(this);
