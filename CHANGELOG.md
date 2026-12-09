@@ -4,6 +4,9 @@ Every version of Ripple, newest first. The app shows the same list from the vers
 (app/features/home/changes.js). Each merged change raises `version` in app/app.json and adds an entry
 to both. Release tags are `v<version>`; CI's `build-N` tags count builds.
 
+## 0.14.2 (2026-12-09)
+- The logo's "Flowstate" line is now the size and spacing of the approved design: larger and closer, running to the wordmark's centre line, with the long p ending level with it.
+
 ## 0.14.1 (2026-12-09)
 - Home: Add a song is back at the right end, and the songs stand in the order they were made, so a new song appears on the right beside Add a song. The row no longer reshuffles when you work on a song.
 - Each recording has a small fold button on its bar (shows on hover): fold it to a line, or open it back to its waveform.
