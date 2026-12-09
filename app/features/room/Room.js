@@ -1,14 +1,15 @@
 // Room: one song's workspace, full screen. An endless canvas holding the song's time scale (the
 // ruler, at any angle, with its sections), recording strips (on the ruler in lanes, or free),
 // lyric and text boxes (hung on a moment of the ruler or of a recording, or free) and pictures.
-// Laid out like a desktop editor: a tool rail, a top bar for the song, and docked panels, one per job:
-// Properties (what it is), Transform (where it sits, how it is turned), Appearance (how it looks),
-// Objects (everything in the room); and a Comments dock of its own (comment layers, comments).
+// Laid out like a desktop editor: a tool rail, a top bar for the song, and panels, one per job, in
+// tab groups that dock right or bottom or float (workbench.js): Properties (what it is), Versions,
+// History, Transform (where it sits, how it is turned), Appearance (how it looks), Anchors (what
+// hangs on what), Objects, Comments, Comment layers, Timeline. Workspaces switch layouts.
 // Comments are objects on the canvas too (notes.js), anchored to anything or floating.
 //
 // Offers `room`: open(roomId), close(). Defines `room.tools` ({ id, label, icon, order, onClick(roomId) }).
 // Saved data: 'view' → { [roomId]: { x, y, z } } (where each room was last looked at), 'panel' (docks
-// shown or not), 'folded' (folded property groups), 'docks' (which panels are shut, folded, iconic),
+// shown or not), 'folded' (folded property groups), 'workbench' (workspace and panel layouts),
 // 'commentLook' ('pins' or 'cards').
 
 import { Feature, ui } from 'folio';
@@ -20,7 +21,10 @@ import { transformPanel } from './transform.js';
 import { appearancePanel, stripLook } from './appearance.js';
 import { commentLayersPanel, commentsListPanel, anchorLabel } from './comments.js';
 import { drawNotes, placeComment, commentHere } from './notes.js';
-import { Docks } from './dock.js';
+import { Workbench } from './workbench.js';
+import { anchorsPanel } from './anchors.js';
+import { timelinePanel } from './timeline.js';
+import { versionsPanel, historyPanel } from './versions.js';
 import { RotateTool } from './rotate.js';
 import { icon } from './icons.js';
 import { shrink, audioDuration } from './files.js';
@@ -162,23 +166,30 @@ export default class Room extends Feature {
     this.stage.addEventListener('dragover', (e) => e.preventDefault());
     this.stage.addEventListener('drop', (e) => this.dropFiles(e));
 
-    this.docks = new Docks({
-      docks: [
-        { id: 'comments', label: 'Comments', panels: [{ id: 'clayers', title: 'Comment layers', icon: 'layers' }, { id: 'comments', title: 'Comments', icon: 'comment' }] },
-        { id: 'inspect', label: 'Inspector', panels: [
-          { id: 'props', title: 'Properties', icon: 'gear' }, { id: 'transform', title: 'Transform', icon: 'move' },
-          { id: 'look', title: 'Appearance', icon: 'tint' }, { id: 'objects', title: 'Objects', icon: 'stack' }] },
-      ],
-      render: (id) => this.renderDockPanel(id),
-      state: this.storage.get('docks', {}),
-      save: (st) => this.storage.set('docks', st),
+    const P = (id, title, ic) => ({ id, title, icon: ic });
+    this.wb = new Workbench({
+      host: null,
+      phone: this.phone,
+      panels: [P('props', 'Properties', 'gear'), P('versions', 'Versions', 'star'), P('history', 'History', 'grow'), P('transform', 'Transform', 'move'),
+        P('look', 'Appearance', 'tint'), P('anchors', 'Anchors', 'pin'), P('objects', 'Objects', 'stack'), P('comments', 'Comments', 'comment'),
+        P('clayers', 'Comment layers', 'layers'), P('timeline', 'Timeline', 'timeline')],
+      presets: {
+        essentials: { label: 'Essentials', layout: { right: { groups: [['props', 'versions', 'history'], ['transform', 'look', 'anchors'], ['comments', 'clayers', 'objects']] }, bottom: { groups: [['timeline']] } } },
+        write: { label: 'Write', layout: { right: { groups: [['props', 'versions'], ['comments', 'clayers']] } } },
+        arrange: { label: 'Arrange', layout: { right: { groups: [['transform', 'look'], ['anchors'], ['objects']] }, bottom: { groups: [['timeline']] } } },
+        review: { label: 'Review', layout: { right: { groups: [['comments', 'clayers'], ['history', 'versions']] }, bottom: { groups: [['timeline']] } } },
+      },
+      render: (id, body) => this.renderDockPanel(id, body),
+      state: this.storage.get('workbench', {}),
+      save: (st) => this.storage.set('workbench', st),
     });
-    this.panel = this.docks.node;
+    this.panel = this.wb.right;
     this.panel.classList.add('rp-panel');
-    this.panel.setAttribute('aria-label', 'Panels');
     this.fab = el('button', { type: 'button', class: 'rp-fab', 'aria-label': 'Show the panels', onclick: () => this.togglePanel() }, icon('panel'));
     this.stage.append(this.fab);
-    this.node = el('div', { class: `rp-room${this.panelOpen ? '' : ' no-panel'}` }, this.left, el('div', { class: 'rp-main' }, this.top, this.stage), this.panel);
+    this.node = el('div', { class: `rp-room${this.panelOpen ? '' : ' no-panel'}` }, this.left, el('div', { class: 'rp-main' }, this.top, this.stage, this.wb.bottom), this.panel, this.wb.floats);
+    this.wb.host = this.node;
+    new ResizeObserver(() => this.wb.isOpen('timeline') && this.wb.draw(['timeline'])).observe(this.wb.bottom);
     this.rotate = new RotateTool(this);
     this.resizeObs = new ResizeObserver(() => this.rotate?.position());
     this.resizeObs.observe(this.stage);
@@ -360,13 +371,14 @@ export default class Room extends Feature {
   drawPanels(only = null) {
     if (!this.cur) return;
     setFolds(this, () => this.drawPanels());
-    this.panelHint = () => this.docks.draw(['comments']);
-    this.docks.draw(only);
+    this.panelHint = () => this.wb.draw(['comments']);
+    this.wb.draw(only);
   }
 
-  renderDockPanel(id) {
-    const fn = { props: propertiesPanel, transform: transformPanel, look: appearancePanel, objects: objectsPanel, clayers: commentLayersPanel, comments: commentsListPanel }[id];
-    return fn ? fn(this) : null;
+  renderDockPanel(id, body) {
+    const fn = { props: propertiesPanel, transform: transformPanel, look: appearancePanel, objects: objectsPanel, clayers: commentLayersPanel, comments: commentsListPanel,
+      versions: versionsPanel, history: historyPanel, anchors: anchorsPanel, timeline: timelinePanel }[id];
+    return fn ? fn(this, body) : null;
   }
 
   // The Window menu, as in an editor: show or hide each panel, or reset them.
@@ -377,7 +389,7 @@ export default class Room extends Feature {
       if (this.winMenu) { this.winMenu.remove(); this.winMenu = null; return; }
       const close = () => { this.winMenu?.remove(); this.winMenu = null; document.removeEventListener('pointerdown', away, true); };
       const away = (ev) => { if (!this.winMenu?.contains(ev.target) && ev.target !== btn) close(); };
-      this.winMenu = this.docks.windowMenu(close);
+      this.winMenu = this.wb.windowMenu(close);
       const r = btn.getBoundingClientRect();
       this.winMenu.style.top = `${r.bottom + 6}px`; this.winMenu.style.right = `${Math.max(8, innerWidth - r.right)}px`;
       this.node.append(this.winMenu);
@@ -429,6 +441,7 @@ export default class Room extends Feature {
     this.playBtn.classList.toggle('on', songMode && s.playing);
     this.timeEl.textContent = songMode || s.mode === 'rec' ? mmss(s.t) : '0:00';
     c.parts.get('ruler')?.playhead(songMode ? s.t : null, ruler);
+    this.timelineHead?.(songMode ? s.t : null);
     const nowT = songMode ? s.t : null;
     const items = this.m.items(room.id);
     // Words hung on the song light up from their moment until the next words on the same thing.

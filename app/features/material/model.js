@@ -338,11 +338,44 @@ export function setAnchor(world, itemId, anchor, now = Date.now()) {
       const rec = itemOf(world, anchor.to);
       if (!rec || rec.kind !== 'memo' || rec.room !== item.room) return null;
     }
+    const level = anchor.level !== undefined ? !!anchor.level : !!item.anchor?.level;
     item.anchor = { to: anchor.to, t: Math.max(0, finite(anchor.t, 0)), dx: finite(anchor.dx, 0), dy: finite(anchor.dy, -90) };
+    if (level) item.anchor.level = true;
   } else item.anchor = null;
   item.updated = now;
   touch(world, item.room, now);
   return item;
+}
+
+// Moves everything at or after song time `from` by `by` seconds (never before 0): words hung on the
+// time scale, and optionally sections and recordings on the time scale. Returns how many moved.
+export function shiftAfter(world, roomId, from, by, { anchors = true, markers = true, recordings = true } = {}) {
+  const room = roomOf(world, roomId);
+  if (!room || !Number.isFinite(from) || !Number.isFinite(by) || !by) return 0;
+  const move = (t) => Math.max(0, Math.round((t + by) * 100) / 100);
+  let n = 0;
+  for (const i of itemsIn(world, roomId)) {
+    if (anchors && i.anchor?.to === 'ruler' && i.anchor.t >= from - 1e-6) { i.anchor.t = move(i.anchor.t); n++; }
+    if (recordings && i.kind === 'memo' && i.at != null && i.at >= from - 1e-6) { i.at = move(i.at); n++; }
+  }
+  if (markers) { for (const m of room.markers) if (m.t >= from - 1e-6 && m.t > 0) { m.t = move(m.t); n++; } room.markers.sort((a, b) => a.t - b.t); }
+  if (n) touch(world, roomId);
+  return n;
+}
+
+// Snaps words hung on the time scale to the nearest section start within `reach` seconds.
+// ids: only these items (else every one). Returns how many moved.
+export function snapToSections(world, roomId, ids = null, reach = 4) {
+  const room = roomOf(world, roomId);
+  if (!room || !room.markers.length) return 0;
+  let n = 0;
+  for (const i of itemsIn(world, roomId)) {
+    if (i.anchor?.to !== 'ruler' || (ids && !ids.includes(i.id))) continue;
+    const near = room.markers.reduce((b, m) => (Math.abs(m.t - i.anchor.t) < Math.abs(b.t - i.anchor.t) ? m : b));
+    if (Math.abs(near.t - i.anchor.t) <= reach && near.t !== i.anchor.t) { i.anchor.t = near.t; n++; }
+  }
+  if (n) touch(world, roomId);
+  return n;
 }
 
 // ---- Lineage ----

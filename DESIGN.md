@@ -35,11 +35,12 @@ from Home to a room to a dialog, follows the same few rules.
   - a tool rail on the left (the tools, then the things you can add);
   - a top bar for the song only (play, title, undo, zoom, Window); nothing about the selection
     sits there: the selection lives in the panels, and its place and turn only in Transform;
-  - docked panels, **one panel per job**, never mixed: Properties (what the thing is), Transform
-    (where it sits and how it is turned, as typed numbers), Appearance (how it looks), Objects
-    (everything in the room); and Comments in a dock of their own (Comment layers, Comments);
-  - panels fold to their title bar, close (the Window menu brings them back), and each dock
-    collapses to a strip of icons. Where everything is, is remembered;
+  - panels, **one per job**, never mixed: Properties (what it is), Versions, History, Transform
+    (where it sits and how it is turned, as typed numbers), Appearance (how it looks), Anchors (what
+    hangs on what, and when), Timeline, Objects, Comments, Comment layers;
+  - panels sit in tab groups that dock right or bottom or float, and move by dragging their tabs;
+    workspaces (Essentials, Write, Arrange, Review) switch whole layouts. Where everything is, is
+    remembered;
   - dense and aligned: 28px title bars, 26px fields, short labels (X, Y, W, °), hairline dividers.
 - Comments are objects on the canvas: pins (or cards) in their layer's colour, each with a thread to
   what it is anchored to, or floating.

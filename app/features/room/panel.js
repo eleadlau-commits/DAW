@@ -62,14 +62,7 @@ function songPanel(R, room) {
   const body = [];
   body.push(section('Title', el('input', { class: 'pn-input pn-big', value: room.title, maxlength: '120', onchange: (e) => m.renameRoom(id, e.target.value) })));
   body.push(section('Tags', tagEditor(R, room)));
-
-  const marks = room.markers.map((k) => el('div', { class: 'pn-mk' },
-    el('i', { class: 'pn-mkdot' }),
-    el('input', { class: 'pn-input', value: k.name, 'aria-label': 'Section name', onchange: (e) => m.updateMarker(id, k.id, { name: e.target.value }) }),
-    el('input', { class: 'pn-input pn-time', value: mmss(k.t), 'aria-label': 'Starts at', onchange: (e) => { const t = parseTime(e.target.value, true); if (t != null) m.updateMarker(id, k.id, { t }); } }),
-    iconBtn('trash', 'Remove this section', () => m.removeMarker(id, k.id))));
-  body.push(section('Sections', el('div', { class: 'pn-list' }, marks.length ? marks : el('p', { class: 'pn-note' }, 'No sections yet. Double-click the time scale to add one.')),
-    btn('Add a section at the playhead', () => { const s = R.player?.state; const t = s?.mode === 'song' && s.roomId === id ? s.t : 0; const k = m.addMarker(id, Math.round(t), R.nextSectionName(t)); if (k) R.select({ type: 'marker', id: k.id }); }, { ic: 'marker' })));
+  body.push(...sectionsList(R, room));
 
   const f = room.finished;
   const s = R.player?.state;
@@ -142,6 +135,22 @@ function markerPanel(R, k) {
   return { head, body };
 }
 
+// The song's sections as an editable list (the Timeline panel shows it).
+export function sectionsList(R, room) {
+  const m = R.m;
+  const id = room.id;
+  const body = [];
+  const marks = room.markers.map((k) => el('div', { class: 'pn-mk' },
+    el('i', { class: 'pn-mkdot' }),
+    el('input', { class: 'pn-input', value: k.name, 'aria-label': 'Section name', onchange: (e) => m.updateMarker(id, k.id, { name: e.target.value }) }),
+    el('input', { class: 'pn-input pn-time', value: mmss(k.t), 'aria-label': 'Starts at', onchange: (e) => { const t = parseTime(e.target.value, true); if (t != null) m.updateMarker(id, k.id, { t }); } }),
+    iconBtn('trash', 'Remove this section', () => m.removeMarker(id, k.id))));
+  body.push(section('Sections', el('div', { class: 'pn-list' }, marks.length ? marks : el('p', { class: 'pn-note' }, 'No sections yet. Double-click the time scale to add one.')),
+    btn('Add a section at the playhead', () => { const s = R.player?.state; const t = s?.mode === 'song' && s.roomId === id ? s.t : 0; const k = m.addMarker(id, Math.round(t), R.nextSectionName(t)); if (k) R.select({ type: 'marker', id: k.id }); }, { ic: 'marker' })));
+
+  return body;
+}
+
 // ---- An item ----
 
 function itemPanel(R, item) {
@@ -152,15 +161,15 @@ function itemPanel(R, item) {
   const fateName = { song: 'In the song', feeding: 'Feeding the song', loose: 'Undecided', bin: 'In the bin' }[fate];
   const head = el('div', { class: `pn-title k-${item.kind}` }, icon(item.kind), el('b', {}, label), el('span', { class: `pn-fate f-${fate}` }, fateName));
   const body = [];
-  if (item.kind === 'memo') body.push(...memoParts(R, item));
+  if (item.kind === 'memo') body.push(section('Name', el('input', { class: 'pn-input pn-big', value: item.text || '', placeholder: 'Recording', maxlength: '120', onchange: (e) => m.updateItem(item.id, { text: e.target.value }) })));
   else if (item.kind === 'picture') body.push(...pictureParts(R, item));
   else body.push(...textParts(R, item));
   body.push(section('Tags', tagEditor(R, room, item)));
-  body.push(section('Fate', lifeParts(R, item)));
+  body.push(section(null, row(btn('Delete', () => R.removeSelected(), { ic: 'trash', cls: 'danger' }))));
   return { head, body };
 }
 
-function lifeParts(R, item) {
+export function lifeParts(R, item) {
   const m = R.m;
   const room = R.room;
   const others = [m.unsorted(), ...m.rooms()].filter((r) => r && r.id !== room.id);
@@ -169,25 +178,20 @@ function lifeParts(R, item) {
     const child = await m.addItem(room.id, { kind, from: item.id, text: kind === item.kind ? item.text : '', x: Math.round(pos.x + 40), y: Math.round(pos.y + 160) });
     if (child) R.select({ type: 'item', id: child.id });
   }, { ic: kind });
-  const parents = m.parents(item.id);
-  const kids = m.children(item.id);
   return el('div', { class: 'pn-stack' },
-    (parents.length || kids.length) ? el('p', { class: 'pn-note' }, parents.length ? `Grew from ${parents.map((p) => `"${m.headline(p, 24)}"`).join(', ')}. ` : '', kids.length ? `${kids.length} thing${kids.length > 1 ? 's' : ''} grew from it.` : '') : null,
     el('div', { class: 'pn-sub' }, 'Grow from it'),
     row(grow('lyrics', 'Lyrics'), grow('words', 'Note')),
     others.length ? field('Send to', el('select', { class: 'pn-input', onchange: (e) => { if (!e.target.value) return; m.moveToRoom(item.id, e.target.value); R.select(null); R.toast('Sent. Undo is in the other room now.'); } },
       el('option', { value: '' }, 'Another song…'), others.map((r) => el('option', { value: r.id }, r.kind === 'unsorted' ? 'Unsorted' : r.title)))) : null,
-    row(btn(item.binned ? 'Take out of the bin' : 'Put in the bin', () => m.bin(item.id, !item.binned), { ic: 'bin' }),
-      btn('Delete', () => R.removeSelected(), { ic: 'trash', cls: 'danger' })));
+    row(btn(item.binned ? 'Take out of the bin' : 'Put in the bin', () => m.bin(item.id, !item.binned), { ic: 'bin' })));
 }
 
-// A recording: its name, where it sits, and its stack of takes.
-function memoParts(R, item) {
+// A recording's stack of takes (the Versions panel shows it).
+export function takesParts(R, item) {
   const m = R.m;
   const room = R.room;
   const s = R.player?.state;
   const out = [];
-  out.push(section('Name', el('input', { class: 'pn-input pn-big', value: item.text || '', placeholder: 'Recording', maxlength: '120', onchange: (e) => m.updateItem(item.id, { text: e.target.value }) })));
   const unsorted = room.kind === 'unsorted';
   const playingTake = s?.mode === 'rec' && s.itemId === item.id && s.playing ? s.takeId : null;
   const takes = item.takes.slice().reverse().map((t) => el('div', { class: `pn-take${t.id === item.active ? ' on' : ''}` },
@@ -211,47 +215,21 @@ export function place(R, item) {
   return { x: Math.round(p.x), y: Math.round(p.y) };
 }
 
-// Lyrics and notes: the words (versions side by side, one starred) and where they hang.
+// Lyrics and notes: the words of the version in use. Versions are the Versions panel's; where it
+// hangs is the Anchors panel's.
 function textParts(R, item) {
   const m = R.m;
-  const room = R.room;
-  const out = [];
   const vs = item.versions;
-  const letter = (i) => String.fromCharCode(65 + (i % 26));
-  const tabs = vs.map((v, i) => el('button', { type: 'button', class: `pn-vtab${v.id === item.active ? ' on' : ''}`, title: v.id === item.active ? 'In use' : 'Use this version', onclick: () => m.chooseVersion(item.id, v.id) },
-    v.id === item.active ? icon('starOn') : null, letter(i)));
-  const ta = el('textarea', { class: `pn-text k-${item.kind}`, rows: '7', spellcheck: 'true', placeholder: item.kind === 'lyrics' ? 'Write lyrics…' : 'Write…', 'aria-label': 'Text' });
+  const i = vs.findIndex((v) => v.id === item.active);
+  const ta = el('textarea', { class: `pn-text k-${item.kind}`, rows: '6', spellcheck: 'true', placeholder: item.kind === 'lyrics' ? 'Write lyrics…' : 'Write…', 'aria-label': 'Text' });
   ta.value = item.text || '';
   const vid = item.active;
   ta.addEventListener('input', () => m.setVersionText(item.id, vid, ta.value, { quiet: true }));
   ta.addEventListener('change', () => m.setVersionText(item.id, vid, ta.value));
   const remember = () => { R.cur.wordSel = ta.selectionEnd > ta.selectionStart ? { id: item.id, version: vid, start: ta.selectionStart, end: ta.selectionEnd } : null; R.panelHint?.(); };
   for (const ev of ['select', 'keyup', 'mouseup']) ta.addEventListener(ev, remember);
-  const activeIdx = vs.findIndex((v) => v.id === item.active);
-  out.push(section(item.kind === 'lyrics' ? 'Lyrics' : 'Note',
-    el('div', { class: 'pn-vbar' }, el('div', { class: 'pn-vtabs' }, tabs),
-      iconBtn('plus', 'New version: a copy of this one to try something else', () => m.addVersion(item.id)),
-      vs.length > 1 ? iconBtn('trash', `Delete version ${letter(activeIdx)}`, () => { m.removeVersion(item.id, item.active); R.toast(`Version ${letter(activeIdx)} deleted. Ctrl+Z brings it back.`); }) : null),
-    ta,
-    vs.length > 1 ? el('small', { class: 'pn-hint' }, 'The starred version is the one the song uses. Flip between them on the canvas too.') : el('small', { class: 'pn-hint' }, 'Try an alternative with +: the original stays as version A.')));
-
-  // Where it hangs
-  const a = item.anchor;
-  let where;
-  if (!a) where = el('p', { class: 'pn-note' }, 'Free on the canvas. Drag its pin onto the time scale or a recording to hang it on that moment.');
-  else if (a.to === 'ruler') {
-    const sec = m.sectionAt(room, a.t);
-    where = el('div', { class: 'pn-stack' }, el('p', { class: 'pn-note' }, `Hung on the song at ${mmss(a.t)}${sec ? `, in ${sec.name}` : ''}.`),
-      row(field('At', el('input', { class: 'pn-input pn-time', value: mmss(a.t), onchange: (e) => { const t = parseTime(e.target.value, true); if (t != null) m.setAnchor(item.id, { ...a, t }); } })),
-        btn('Play from here', () => R.player?.playSong(room.id, a.t), { ic: 'play' })));
-  } else {
-    const rec = m.item(a.to);
-    where = el('div', { class: 'pn-stack' }, el('p', { class: 'pn-note' }, `Hung on "${m.headline(rec, 30)}" at ${mmss(a.t)}${rec?.at != null ? ` (song ${mmss(rec.at + a.t)})` : ''}. It moves with the recording.`),
-      row(field('At', el('input', { class: 'pn-input pn-time', value: mmss(a.t), onchange: (e) => { const t = parseTime(e.target.value, true); if (t != null) m.setAnchor(item.id, { ...a, t }); } })),
-        btn('Play from here', () => R.player?.playRecording(a.to, a.t), { ic: 'play' })));
-  }
-  out.push(section('Anchor', where, a ? row(btn('Let go', () => { const pos = R.cur.parts.get(item.id)?.pos; m.setAnchor(item.id, null); if (pos) m.updateItem(item.id, { x: Math.round(pos.x), y: Math.round(pos.y), angle: Math.round(pos.angle * 10) / 10 }); }, { ic: 'unpin' })) : null));
-  return out;
+  return [section(item.kind === 'lyrics' ? 'Lyrics' : 'Note', ta,
+    el('small', { class: 'pn-hint' }, vs.length > 1 ? `Version ${String.fromCharCode(65 + i)} of ${vs.length}, the one in use. Compare them in Versions.` : 'Try an alternative in Versions: the original stays as version A.'))];
 }
 
 function pictureParts(R, item) {

@@ -142,6 +142,8 @@ export default class Material extends Feature {
       removeVersion: (itemId, vId) => { const item = M.itemOf(W(), itemId); if (item && M.removeVersion(W(), item, vId)) this.save(item.room); },
 
       // Anchors and markers
+      shiftAfter: (roomId, from, by, opts) => { const n = M.shiftAfter(W(), roomId, from, by, opts); if (n) this.save(roomId); return n; },
+      snapToSections: (roomId, ids, reach) => { const n = M.snapToSections(W(), roomId, ids, reach); if (n) this.save(roomId); return n; },
       setAnchor: (itemId, anchor) => { const item = M.setAnchor(W(), itemId, anchor); if (item) this.save(item.room); return item; },
       addMarker: (roomId, t, name) => commit(roomId, M.addMarker(W(), roomId, t, name)),
       updateMarker: (roomId, id, changes, { quiet = false } = {}) => { const m = M.updateMarker(W(), roomId, id, changes); this.save(roomId, { quiet }); return m; },

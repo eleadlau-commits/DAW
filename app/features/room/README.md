@@ -23,19 +23,27 @@ One song's workspace, full screen (`app.shell.showScreen('room', …)`, `#song-<
 - **Rotate tool** (`rotate.js`): a dial on the pivot (clicks onto 15° steps; Shift for none; Alt for
   tenths), an exact angle field, ±15/±1/±0.1 nudges, pivot choice, and a shelf of odd angles
   (Dutch 12°, Earth tilt 23.4°, Golden 61.8°, Golden angle 137.5°…, Surprise). `[` and `]` nudge.
-- **Docks** (`dock.js`): panels stacked in columns; each folds, closes (Window menu brings it back)
-  and each column collapses to icons. Saved as 'docks'. One panel per job:
-  - **Properties** (`panel.js`): what the selection is: name, takes or versions, anchor, tags,
-    lineage, send to another song, bin, delete; for the song its title, tags, sections, finished
-    track and method; for a comment its words, anchor and layer.
+- **Workbench** (`workbench.js`): panels in tab groups that dock on the right (stacked), along the
+  bottom (side by side), or float as small windows (move by the title bar, resize at the corner).
+  Drag a tab onto another group's tabs to join it, onto a dock for a group of its own there, or
+  anywhere else to float it; drag a floating window onto a dock to dock it. Workspaces (Essentials,
+  Write, Arrange, Review) are switched and reset from the Window menu, which also shows and hides
+  each panel. Saved as 'workbench'. On a phone every panel shares one sheet. One panel per job:
+  - **Properties** (`panel.js`): what it is: name or words (the version in use), tags, delete; for
+    the song its title, tags, sections, finished track and method; for a comment its words, anchor
+    and layer.
+  - **Versions** (`versions.js`): a recording's takes, or a box's versions side by side (star one).
+  - **History** (`versions.js`): lineage as a small tree, fate, grow from it, send, bin.
   - **Transform** (`transform.js`): X, Y, W and angle as typed numbers (arrows nudge, Shift ×10),
-    turn 90° and level; time and lane for a recording on the time scale; the time scale's place,
-    length, angle and zoom of time.
-  - **Appearance** (`appearance.js`): colour, text size, a recording drawn as Waveform or Line
-    (`item.look`, else `room.stripLook`); the song's colour.
-  - **Objects**: every item, newest first; click to select and bring it into view.
-  - **Comment layers** and **Comments** (`comments.js`), a dock of their own: show, hide, rename,
-    choose the layer new comments go in (`room.activeLayer`), delete; every comment by layer.
+    turn 90° and level; time and lane for a recording on the time scale; the time scale itself.
+  - **Appearance** (`appearance.js`): colour, text size, Waveform or Line; the song's colour.
+  - **Anchors** (`anchors.js`): what a box hangs on, the moment (typed, nudged, from the playhead,
+    or scrubbed on the target's waveform or sections), offset, turns with it or stays level
+    (`anchor.level`), let go; what hangs on a recording or the time scale; every anchor; shift
+    everything after a moment, snap hung words to sections.
+  - **Timeline** (`timeline.js`, bottom): the song on one flat line: sections (drag, double-click to
+    add), recordings (drag in time), hung words (drag to re-time), comments; click to cue.
+  - **Objects**, **Comments** and **Comment layers** (`comments.js`).
 - **Comments on the canvas** (`notes.js`): each comment is a pin or a card (`commentLook`) at its own
   place (`comment.x`, `comment.y`), with a thread to its anchor: an item (a moment of a recording,
   words of a version), a section, a moment of the time scale (`target: 'ruler'`), or none
