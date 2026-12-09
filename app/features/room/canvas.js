@@ -29,6 +29,12 @@ export class Canvas {
     this.host.style.setProperty('--z', this.z);
     this.host.style.backgroundPosition = `${this.x}px ${this.y}px`;
     this.host.style.backgroundSize = `${28 * this.z}px ${28 * this.z}px`;
+    // While the view moves, the world is one GPU layer (smooth); once it settles, the layer is
+    // dropped so the browser redraws text and pictures sharp at the new zoom instead of
+    // stretching a picture taken at the old one (that stretch was the blur).
+    this.world.classList.add('moving');
+    clearTimeout(this.settle);
+    this.settle = setTimeout(() => this.world.classList.remove('moving'), 160);
     this.onChange(this);
   }
 

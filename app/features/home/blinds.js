@@ -1,10 +1,8 @@
 // The motion of Home's glass blinds, as plain arithmetic (no DOM), so it can be tested.
 //
-// The songs stand in a row like the slats of a vertical blind, all turned the same way. Moving
-// the row turns the slats toward you in proportion to its speed, as a blind's slats swing when you
-// draw it, and each slat follows a little behind its neighbour nearer the middle, so the swing runs
-// through the row as a ripple. Everything eases on springs: nothing moves at a constant speed and
-// nothing stops dead.
+// The songs stand in a row like the slats of a vertical blind, all turned the same way. The row
+// glides on a spring and the slats keep their angle while it moves (E, 2026-12-09: turning them
+// made swiping slower and added nothing). Nothing moves at a constant speed and nothing stops dead.
 
 // A song's length on a log scale, 0..1: a 30-second sketch still shows, and a 10-minute epic
 // doesn't swamp everything else.
@@ -35,12 +33,6 @@ export function spring(x, v, to, dt, k = 140, z = 0.92) {
 // Eases `x` toward `to` at `rate` per second, independent of frame rate.
 export const ease = (x, to, rate, dt) => x + (to - x) * (1 - Math.exp(-rate * dt));
 
-// How far the blinds open (0..1) for a row speed in panes per second.
-export const openness = (speed) => Math.min(1, Math.abs(speed) / 7);
-
-// How quickly a slat at distance d from the middle follows the swing: the far ones lag.
-export const follow = (d) => 16 / (1 + Math.abs(d) * 0.3);
-
 // Where a released row comes to rest: thrown a little in the direction it was moving, on a pane.
 export const restFor = (pos, speed, n) => nearest(pos + speed * 0.22, n);
 
@@ -49,6 +41,14 @@ export function slatAngle({ rest = 58, swing = 0, pulled = 0, open = 32, wide = 
   const a = rest - swing * wide;
   return a + (open - a) * pulled;
 }
+
+// How far a hovered pane slides out along its own face, as a CD comes out of a rack: a share of
+// the pane's width (lift 0..1).
+export const slideOut = (lift, width) => lift * width * 0.16;
+
+// The scroll bar: where the thumb sits (0..1) for a row position, and back.
+export const shareOf = (pos, n) => (n > 1 ? Math.max(0, Math.min(1, pos / (n - 1))) : 0);
+export const posOf = (share, n) => (n > 1 ? Math.max(0, Math.min(1, share)) * (n - 1) : 0);
 
 // The row parts around a pulled pane so it has room: panes after it slide right, before it left.
 export function parting(i, at, pulled, width) {

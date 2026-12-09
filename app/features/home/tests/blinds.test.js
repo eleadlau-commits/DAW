@@ -1,5 +1,5 @@
 import { test, assert } from 'folio/testing';
-import { logShare, nearest, within, spring, ease, openness, follow, restFor, slatAngle, parting, gapFor } from '../blinds.js';
+import { logShare, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf } from '../blinds.js';
 
 test('length on a log scale', () => {
   assert.equal(logShare(0), 0);
@@ -28,11 +28,15 @@ test('a spring settles on its target without running away', () => {
   assert.ok(Math.abs(ease(0, 1, 10, 1) - 1) < 0.001);
 });
 
-test('the blinds open with speed, and far slats lag', () => {
-  assert.equal(openness(0), 0);
-  assert.equal(openness(-20), 1);
-  assert.ok(openness(3) > 0 && openness(3) < 1);
-  assert.ok(follow(0) > follow(4));
+test('a hovered pane slides out a little, and the scroll bar maps both ways', () => {
+  assert.equal(slideOut(0, 400), 0);
+  assert.ok(slideOut(1, 400) > 0 && slideOut(1, 400) < 400 * 0.3);
+  assert.equal(shareOf(0, 5), 0);
+  assert.equal(shareOf(4, 5), 1);
+  assert.equal(shareOf(9, 5), 1);
+  assert.equal(shareOf(2, 1), 0);
+  assert.equal(posOf(shareOf(3, 7), 7), 3);
+  assert.equal(posOf(-1, 7), 0);
 });
 
 test('a thrown row rests on a pane ahead of where it was let go', () => {

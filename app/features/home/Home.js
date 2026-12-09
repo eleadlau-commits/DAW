@@ -1,8 +1,9 @@
 // Home: the first screen. Every song is a pane of glass, and the panes stand in a row like the
 // slats of a vertical blind, all turned the same way. Drag, scroll or use the arrow keys to move
-// along the row; the slats swing toward you as the row moves and settle when it stops (blinds.js
-// has the motion). Hovering lifts a pane a little; clicking pulls it out and only then shows what
-// is on it; clicking it again opens its room, the pane growing into it. The row starts with
+// along the row, or use the scroll bar underneath; the row glides on a spring (blinds.js has the
+// motion). The slats keep their angle while the row moves: turning them cost smoothness and added
+// nothing. Hovering slides a pane part way out along its own face, like a CD from a rack; clicking
+// pulls it all the way out and shows what is on it clearly (it shows faintly on every pane); clicking it again opens its room, the pane growing into it. The row starts with
 // Unsorted and ends with a pane for adding a song: nothing stands past either end.
 //
 // A pane shows its title down its left edge and, on its right edge, a line for the song's length
@@ -13,7 +14,7 @@
 // stand (0 to 1).
 
 import { Feature, ui, time } from 'folio';
-import { logShare, nearest, within, spring, ease, openness, follow, restFor, slatAngle, parting, gapFor } from './blinds.js';
+import { logShare, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf } from './blinds.js';
 import { wordmark } from './logo.js';
 
 const { el } = ui;
@@ -48,7 +49,7 @@ export default class Home extends Feature {
     });
     this.player?.onTick(() => this.ticks());
     document.addEventListener('keydown', (e) => this.key(e));
-    // Coming back from a room, the blinds swing shut into place.
+    // Coming back from a room, the row fades back in.
     let inRoom = location.hash.startsWith('#song-');
     window.addEventListener('hashchange', () => {
       const now = location.hash.startsWith('#song-');
@@ -74,10 +75,48 @@ export default class Home extends Feature {
           el('button', { type: 'button', class: 'hm-ib', title: 'Account', 'aria-label': 'Account', onclick: () => this.app.shell.openAccount?.() }, icon('account'))),
         el('label', { class: 'hm-find' }, icon('search'), this.search),
         el('div', { class: 'hm-brand' }, wordmark({ size: 30 }))),
-      this.scene, nav(-1, 'Previous song (←)'), nav(1, 'Next song (→)'), this.info);
+      this.scene, nav(-1, 'Previous song (←)'), nav(1, 'Next song (→)'), this.info, this.scrollBar());
     container.append(this.root);
     this.wire();
-    new ResizeObserver(() => this.kick()).observe(this.scene);
+    new ResizeObserver(() => { this.measure(); this.kick(); }).observe(this.scene);
+  }
+
+  // The scroll bar under the row: drag the thumb, or click the track to go there.
+  scrollBar() {
+    this.thumb = el('div', { class: 'hm-thumb' });
+    this.track = el('div', { class: 'hm-track', role: 'scrollbar', 'aria-orientation': 'horizontal', 'aria-label': 'Move along the songs', tabindex: '-1' }, this.thumb);
+    const at = (e) => {
+      const r = this.track.getBoundingClientRect();
+      const tw = this.thW || 0;
+      return posOf((e.clientX - r.left - tw / 2) / Math.max(1, r.width - tw), this.panes?.length || 0);
+    };
+    this.track.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !this.panes?.length) return;
+      e.preventDefault(); e.stopPropagation();
+      this.track.setPointerCapture(e.pointerId);
+      this.track.classList.add('held');
+      if (this.pulled != null) this.pull(null, false);
+      this.target = at(e); this.kick();
+      const mv = (ev) => { this.target = at(ev); this.kick(); };
+      const up = () => {
+        this.track.removeEventListener('pointermove', mv); this.track.removeEventListener('pointerup', up); this.track.removeEventListener('pointercancel', up);
+        this.track.classList.remove('held');
+        this.go(Math.round(this.target));
+      };
+      this.track.addEventListener('pointermove', mv); this.track.addEventListener('pointerup', up); this.track.addEventListener('pointercancel', up);
+    });
+    return el('div', { class: 'hm-scroll' }, this.track);
+  }
+
+  // Sizes read once per resize, not every frame.
+  measure() {
+    this.W = this.scene?.clientWidth || 1000;
+    this.PW = this.parts?.[0]?.offsetWidth || this.PW || 400;
+    if (this.track) {
+      this.TW = this.track.clientWidth;
+      this.thW = Math.max(28, this.TW / Math.max(1, this.panes?.length || 1));
+      this.thumb.style.width = `${this.thW.toFixed(1)}px`;
+    }
   }
 
   // The panes in order: Unsorted, the songs (most recently worked on first), then Add a song.
@@ -101,9 +140,10 @@ export default class Home extends Feature {
     // Each slat keeps its motion across redraws, so a change never makes the row jump.
     this.slats = this.panes.map((p, i) => {
       const k = this.key_(p); const o = old.get(k);
-      return { key: k, node: this.parts[i], swing: o?.swing ?? 0, lift: o?.lift ?? 0, pull: o?.pull ?? 0, hover: false };
+      return { key: k, node: this.parts[i], lift: o?.lift ?? 0, pull: o?.pull ?? 0, hover: false, shown: o?.shown ?? 1 };
     });
     this.row.replaceChildren(...this.parts);
+    this.measure();
     if (!this.panes.length) this.row.replaceChildren(el('p', { class: 'hm-none' }, `No song matches "${this.query}".`));
     if (!this.query) {
       const want = was || this.storage.get('front', null);
@@ -232,14 +272,14 @@ export default class Home extends Feature {
       const s = spring(this.pos, this.vel, this.target, dt);
       this.pos = s.x; this.vel = s.v;
     }
-    const open = openness(this.vel);
     let busy = this.dragging || Math.abs(this.target - this.pos) > 0.0005 || Math.abs(this.vel) > 0.005;
     for (const [i, s] of this.slats.entries()) {
-      const d = i - this.pos;
-      s.swing = ease(s.swing, open, follow(d), dt);
-      s.lift = ease(s.lift, s.hover && i !== this.pulled ? 1 : 0, 14, dt);
-      s.pull = ease(s.pull, i === this.pulled ? 1 : 0, 9, dt);
-      if (Math.abs(s.swing - open) > 0.002 || Math.abs(s.lift - (s.hover && i !== this.pulled ? 1 : 0)) > 0.002 || Math.abs(s.pull - (i === this.pulled ? 1 : 0)) > 0.002) busy = true;
+      const lift = s.hover && i !== this.pulled ? 1 : 0;
+      const pull = i === this.pulled ? 1 : 0;
+      s.lift = ease(s.lift, lift, 16, dt);
+      s.pull = ease(s.pull, pull, 9, dt);
+      s.shown = ease(s.shown, 1, 5, dt);
+      if (Math.abs(s.lift - lift) > 0.002 || Math.abs(s.pull - pull) > 0.002 || 1 - s.shown > 0.002) busy = true;
     }
     this.layout();
     if (n && Math.round(this.pos) !== this.lastFront) { this.lastFront = Math.round(this.pos); this.drawInfo(); }
@@ -249,8 +289,8 @@ export default class Home extends Feature {
   // Places every slat for the current motion state.
   layout() {
     if (!this.slats.length) return;
-    const W = this.scene.clientWidth || 1000;
-    const PW = this.parts[0]?.offsetWidth || 400;
+    const W = this.W || 1000;
+    const PW = this.PW || 400;
     const gap = gapFor(this.storage.get('density', 0.5), PW);
     const at = this.pulled;
     const P = at != null ? this.slats[at]?.pull || 0 : 0;
@@ -259,18 +299,26 @@ export default class Home extends Feature {
     const n = this.slats.length;
     for (const [i, s] of this.slats.entries()) {
       const d = i - this.pos;
-      const a = slatAngle({ swing: s.swing, pulled: s.pull });
+      const a = slatAngle({ pulled: s.pull });
       let x = d * gap + base + parting(i, at, P, PW);
       if (i === at) x = x * (1 - s.pull) + (-PW * 0.12) * s.pull;
-      const z = s.pull * PW * 0.34 + s.lift * 26;
-      const y = -s.lift * 8 - s.pull * 22;
+      const z = s.pull * PW * 0.34;
       const off = Math.abs(x) > W / 2 + PW * 1.2;
-      s.node.style.visibility = off ? 'hidden' : '';
+      if (off !== s.off) { s.node.style.visibility = off ? 'hidden' : ''; s.off = off; }
       if (off) continue;
-      s.node.style.transform = `perspective(${PERSPECTIVE}px) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${(-a).toFixed(2)}deg)`;
-      // Nearer the edges of the window the glass hazes, as depth does in a photograph.
-      s.node.style.setProperty('--haze', Math.min(0.55, Math.max(0, (Math.abs(x) - PW * 0.4) / W)).toFixed(3));
-      s.node.style.zIndex = String(i === at && s.pull > 0.02 ? 5000 : n - i);
+      // Hovered, the pane slides out along its own face (after the turn), toward you.
+      const out = slideOut(s.lift * (1 - s.pull), PW);
+      const t = `perspective(${PERSPECTIVE}px) translate3d(${x.toFixed(1)}px, ${(-s.pull * 30).toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${(-a).toFixed(2)}deg) translateX(${out.toFixed(1)}px)`;
+      if (t !== s.t) { s.node.style.transform = t; s.t = t; }
+      // Nearer the edges of the window the glass hazes, as depth does in a photograph. Set as the
+      // pane's own opacity (one composited value), not a variable every child would restyle on.
+      const op = ((1 - Math.min(0.55, Math.max(0, (Math.abs(x) - PW * 0.4) / W))) * s.shown).toFixed(3);
+      if (op !== s.op) { s.node.style.opacity = op; s.op = op; }
+      const zi = String(i === at && s.pull > 0.02 ? 5000 : n - i);
+      if (zi !== s.zi) { s.node.style.zIndex = zi; s.zi = zi; }
+    }
+    if (this.thumb) {
+      this.thumb.style.transform = `translateX(${(shareOf(this.pos, n) * ((this.TW || 0) - (this.thW || 0))).toFixed(1)}px)`;
     }
   }
 
@@ -296,9 +344,9 @@ export default class Home extends Feature {
     this.kick();
   }
 
-  // The blinds swing shut into place: on first showing, and coming back from a room.
+  // The row fades in: on first showing, and coming back from a room.
   intro() {
-    for (const [i, s] of this.slats.entries()) { s.swing = 1; s.pull = 0; s.lift = 0; s.node.style.transitionDelay = ''; void i; }
+    for (const s of this.slats) { s.shown = 0; s.pull = 0; s.lift = 0; }
     this.pulled = null;
     for (const node of this.parts || []) node.classList.remove('pulled');
     this.vel = 0;

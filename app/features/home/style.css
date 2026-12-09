@@ -27,9 +27,10 @@ html[data-skin="panes"] {
   background:
     radial-gradient(ellipse 70% 40% at 50% 84%, rgba(255, 255, 255, .7), transparent 70%),
     linear-gradient(180deg, #f3f5f6 0%, #eceff1 52%, #e1e5e8 80%, #e6e9eb 100%);
-  --H: min(calc(100dvh - 215px), 900px);
-  --PW: min(calc(var(--H) * .6), 78vw);
-  --floor: calc(100dvh - 112px);
+  /* The glass runs from the floor up past the top of the window. */
+  --floor: calc(100dvh - 118px);
+  --H: calc(var(--floor) + 60px);
+  --PW: min(calc((100dvh - 215px) * .6), 78vw);
 }
 .hm svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .hm button { font: inherit; color: inherit; }
@@ -73,17 +74,15 @@ html[data-skin="panes"] {
 .hm-row { position: absolute; inset: 0; }
 .hm-pane {
   position: absolute; left: calc(50% - var(--PW) / 2); top: calc(var(--floor) - var(--H)); width: var(--PW); height: var(--H);
-  transform-origin: 50% 50%; will-change: transform;
-  /* The glass stands on a pale floor and is mirrored in it, faintly. */
-  -webkit-box-reflect: below 2px linear-gradient(transparent 86%, rgba(255, 255, 255, .2));
+  transform-origin: 50% 50%; will-change: transform, opacity;
 }
 /* Where the glass meets the floor, a soft contact shadow. */
 .hm-pane::after { content: ''; position: absolute; left: 2%; right: 2%; bottom: -10px; height: 14px; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(42, 48, 55, .2), transparent); filter: blur(3px); opacity: calc(1 - var(--haze, 0)); }
+  background: radial-gradient(closest-side, rgba(42, 48, 55, .2), transparent 100%); }
 .hm.leaving .hm-row { opacity: 0; transition: opacity .35s ease .1s; }
 .hm-glass {
   position: absolute; inset: 0; overflow: hidden; background: var(--glass-face); box-shadow: var(--glass-rim);
-  opacity: calc(1 - var(--haze, 0)); transition: background .45s var(--spring), box-shadow .45s;
+  transition: background .45s var(--spring), box-shadow .45s;
 }
 /* One soft reflection of the light across the sheet. */
 .hm-glass::before { content: ''; position: absolute; inset: 0; pointer-events: none;
@@ -100,7 +99,7 @@ html[data-skin="panes"] {
 .hm-pane.t-unsorted .hm-name { color: var(--muted); }
 
 /* Length and the draft: a line on the right edge with a triangle on top. */
-.hm-pin { position: absolute; right: 16px; top: 64px; bottom: 26px; width: 24px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; }
+.hm-pin { position: absolute; right: 16px; top: 180px; bottom: 26px; width: 24px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; }
 .hm-line { position: relative; width: 1.5px; height: var(--h); background: linear-gradient(0deg, rgba(42, 48, 55, .08), rgba(42, 48, 55, .5)); transition: background .3s; }
 .hm-pane.tinted .hm-line { background: linear-gradient(0deg, color-mix(in srgb, var(--tint) 15%, transparent), var(--tint)); }
 .hm-pin small { font-size: 10px; letter-spacing: .08em; color: var(--muted); writing-mode: vertical-rl; transform: rotate(180deg); }
@@ -111,8 +110,11 @@ html[data-skin="panes"] {
 .hm-play.on::before { clip-path: polygon(0 0, 35% 0, 35% 100%, 0 100%, 0 0, 65% 0, 100% 0, 100% 100%, 65% 100%, 65% 0); }
 
 /* The face: only on a pulled pane. Its parts arrive one after another. */
-.hm-face { position: absolute; left: 46px; right: 52px; top: 30px; bottom: 30px; display: flex; flex-direction: column; gap: 18px; pointer-events: none; }
-.hm-face > * { opacity: 0; transform: translateY(10px); transition: opacity .25s ease, transform .35s var(--spring); }
+.hm-face { position: absolute; left: 46px; right: 52px; top: 150px; bottom: 30px; display: flex; flex-direction: column; gap: 18px; pointer-events: none; }
+/* Every pane shows what is on it faintly, like writing seen through glass; pulled out, it reads
+   clearly and its controls appear. */
+.hm-face > * { opacity: .3; transition: opacity .3s ease, transform .35s var(--spring); }
+.hm-face > .hm-tints, .hm-face > .hm-quick, .hm-face > .hm-hint { opacity: 0; transform: translateY(8px); }
 .hm-pane.pulled .hm-face { pointer-events: auto; }
 .hm-pane.pulled .hm-face > * { opacity: 1; transform: none; transition: opacity .45s ease, transform .6s var(--spring); }
 .hm-pane.pulled .hm-face > :nth-child(1) { transition-delay: .12s; }
@@ -154,8 +156,15 @@ html[data-skin="panes"] {
 .hm-addin b { font: 600 12.5px/1 var(--font); letter-spacing: .32em; text-transform: uppercase; }
 .hm-addin small { font-size: 11px; color: var(--muted); letter-spacing: .06em; }
 
+/* The scroll bar: a hairline track with a glass thumb, the width of one pane's share. */
+.hm-scroll { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 10; width: min(520px, 62vw); height: 22px; }
+.hm-track { position: absolute; inset: 0; cursor: pointer; touch-action: none; }
+.hm-track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(42, 48, 55, .14); }
+.hm-thumb { position: absolute; left: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: rgba(42, 48, 55, .32); transition: height .2s, margin .2s, background .2s; }
+.hm-track:hover .hm-thumb, .hm-track.held .hm-thumb { height: 6px; margin-top: -3px; background: rgba(42, 48, 55, .55); }
+
 /* Under the row: what is in the middle, cross-fading as it changes. */
-.hm-info { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 10; width: min(560px, 90vw); height: 54px; pointer-events: none; }
+.hm-info { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 10; width: min(560px, 90vw); height: 54px; pointer-events: none; }
 .hm-info-line { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center; animation: hm-in .4s var(--spring) both; }
 .hm-info-line.out { animation: hm-out .26s ease both; }
 .hm-info b { font: 500 13px/1.2 var(--font); letter-spacing: .3em; text-transform: uppercase; }
@@ -166,7 +175,7 @@ html[data-skin="panes"] {
 .hm-none { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); color: var(--muted); }
 
 /* Step buttons: two small triangles in the bottom corners. */
-.hm-nav { position: absolute; bottom: 30px; z-index: 10; width: 36px; height: 36px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; opacity: .5; transition: opacity .2s; }
+.hm-nav { position: absolute; bottom: 3px; z-index: 10; width: 36px; height: 36px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; opacity: .5; transition: opacity .2s; }
 .hm-nav:hover { opacity: 1; }
 .hm-nav::before { content: ''; width: 11px; height: 13px; background: var(--text); }
 .hm-prev { left: 18px; } .hm-prev::before { clip-path: polygon(100% 0, 0 50%, 100% 100%); }
@@ -183,7 +192,7 @@ html[data-skin="panes"] {
 .hm-dens-v { font-size: 13px; color: var(--muted); text-align: right; }
 
 @media (max-width: 680px) {
-  .hm { --H: calc(100dvh - 230px); --PW: min(calc(var(--H) * .62), 74vw); --floor: calc(100dvh - 96px); }
+  .hm { --floor: calc(100dvh - 104px); --PW: min(calc((100dvh - 230px) * .62), 74vw); }
   .hm-top { flex-wrap: wrap; padding: 12px 14px; }
   .hm-find { order: 3; width: 100%; margin: 0; }
   .hm-brand { margin-left: auto; }
