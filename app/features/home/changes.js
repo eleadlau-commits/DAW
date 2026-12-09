@@ -3,6 +3,8 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
+  { v: '0.13.0', date: '2026-12-09', notes: [
+    '"Open in Lite" in a song\'s top bar opens the song in Ripple Lite, the arrangement DAW, in a new tab, with its recordings as clips (web only; Lite\'s address is in Settings).'] },
   { v: '0.12.0', date: '2026-12-09', notes: [
     'The room\'s top bar runs the full width, with both rails beneath it; Back to all songs is on the top bar.',
     'An arrow at the top of the panel rail folds it; the top bar\'s hide-panels button is gone (P still hides them).',
