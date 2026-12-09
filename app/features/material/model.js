@@ -32,6 +32,8 @@ export const UNSORTED = 'unsorted';
 export const PPS = 24; // ruler pixels per second at zoom 1
 export const LANE = 64; // height of a recording lane under the ruler
 export const LANE_TOP = 40; // space between the ruler line and the first lane
+// Room tints: quiet, washed-out colours for a song's pane and its room (room.color; null = clear glass).
+export const ROOM_TINTS = ['#8fa89a', '#7fa3ad', '#8d9bb8', '#a395b5', '#b48d9b', '#b8968a', '#b5a582', '#8a949e'];
 export const TAG_COLORS = ['#ff6b6b', '#ffb547', '#f5e663', '#5ee3a1', '#46d1e0', '#6f8cff', '#b77dff', '#ff7ac6'];
 
 export const emptyWorld = () => ({ format: 2, rooms: [], items: [], links: [], comments: [] });

@@ -224,7 +224,7 @@ html[data-skin="panes"] .hm-pane.front:hover .hm-glass { transform: none; }
 /* Hover lifts a pane a little out of the crate; a pulled pane slides most of the way out. Both move
    along the pane's own plane (the --out step comes after the turn in its transform). */
 html[data-skin="panes"] .hm-pane:not(.hm-ghost):hover { --out: var(--hover-out); }
-html[data-skin="panes"] .hm-pane.pulled, html[data-skin="panes"] .hm-pane.pulled:hover { --out: var(--pull-out); }
+html[data-skin="panes"] .hm-pane.pulled, html[data-skin="panes"] .hm-pane.pulled:hover { --out: var(--pull-out); --lift: var(--pull-lift); --ps: .8; }
 html[data-skin="panes"] .hm-pane:not(.hm-ghost) { cursor: pointer; }
 html[data-skin="panes"] .hm-cyl:not(.instant) .hm-pane { transition: transform .45s cubic-bezier(.2, .9, .25, 1), opacity .4s; }
 html[data-skin="panes"] .hm-pane:not(.front) :is(.hm-side, .hm-pic, .hm-newin, .hm-loosen, .hm-quick) { opacity: 0; transition: opacity .3s; pointer-events: none; }
@@ -278,3 +278,47 @@ html[data-skin="panes"] .hm-dot.on { background: var(--text); }
 .hm-dens span { display: flex; flex-direction: column; gap: 2px; }
 .hm-dens small { color: var(--muted); }
 .hm-dens-v { font-size: 13px; color: var(--muted); text-align: right; }
+
+/* The room's canvas in miniature, held on its pane. In the crate it shows faintly through the
+   glass; pulled out, it is clear. */
+.hm-mini { position: absolute; left: 7%; right: 9%; top: 30%; bottom: 30%; pointer-events: none; opacity: .5; transition: opacity .35s; z-index: 1; }
+.hm-pane.front .hm-mini { opacity: .9; }
+html[data-skin="panes"] .hm-pane.has-mini .hm-pic { display: none; }
+html[data-skin="panes"] .hm-pane:not(.front) .hm-mini { opacity: .38; }
+html[data-skin="panes"] .hm-pane.front .hm-mini { opacity: 1; }
+html:not([data-skin="panes"]) .hm-mini { opacity: .35; }
+
+/* Song colour: tints the glass and its edge; the same colour washes the song's room. */
+.hm-pane.tinted .hm-glass { background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 22%, rgba(255, 255, 255, .5)), color-mix(in srgb, var(--tint) 10%, rgba(255, 255, 255, .3))); border-right-color: color-mix(in srgb, var(--tint) 60%, transparent); }
+html[data-skin="panes"] .hm-pane.tinted.pulled .hm-glass { background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 24%, rgba(250, 251, 252, .94)), color-mix(in srgb, var(--tint) 12%, rgba(246, 248, 250, .86))); }
+.hm-pane.tinted .hm-name { color: color-mix(in srgb, var(--tint) 45%, var(--text)); }
+.hm-tints { display: flex; gap: 6px; margin-top: 10px; }
+.hm-tint { width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 0; cursor: pointer; background: var(--c); box-shadow: inset 0 0 0 1px rgba(42, 48, 55, .18); }
+.hm-tint.none { background: linear-gradient(135deg, rgba(255, 255, 255, .95), rgba(214, 220, 224, .7)); }
+.hm-tint.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--text); }
+.hm-pane.has-mini .hm-tl { display: none; }
+.hm-pane.has-mini .hm-lines { flex: none; max-height: calc(var(--H, 80vh) * .17); }
+.hm-pane.has-mini .hm-glimpse { flex: 1; justify-content: flex-start; }
+.hm-mini > svg.rp-mini { width: 100%; height: 100%; stroke: none; fill: none; }
+
+/* ---- Close panes, app-wide: the same quiet glass in menus, dialogs, settings and forms ----
+   Square-ish corners (6px), hairline borders, spaced small capitals for headings, ink-dark
+   primary buttons, a pale frosted backdrop instead of a dark dim. */
+html[data-skin="panes"] { --shape: 8px; --shape-btn: 6px; --shape-sm: 4px; accent-color: var(--text); }
+html[data-skin="panes"] dialog::backdrop, html[data-skin="panes"] .menu-drawer::backdrop { background: rgba(214, 220, 224, .55); backdrop-filter: blur(8px); }
+html[data-skin="panes"] dialog.dialog-box, html[data-skin="panes"] dialog.dialog-full .dialog-body { background: rgba(246, 248, 249, .94); border: 1px solid var(--pane-line); box-shadow: 0 30px 80px rgba(42, 48, 55, .14); }
+html[data-skin="panes"] dialog.dialog-box { border-radius: 6px; }
+html[data-skin="panes"] .dialog-head h2 { font-family: var(--font); font-size: 13px; font-weight: 600; letter-spacing: .3em; text-transform: uppercase; padding-top: 6px; }
+html[data-skin="panes"] .btn { border-radius: 6px; background: rgba(255, 255, 255, .55); border: 1px solid var(--pane-line); }
+html[data-skin="panes"] .btn.primary { background: var(--text); color: #f3f5f6; border-color: var(--text); letter-spacing: .04em; }
+html[data-skin="panes"] .btn.danger { background: transparent; }
+html[data-skin="panes"] .seg { border-radius: 6px; background: rgba(255, 255, 255, .45); border: 1px solid var(--pane-line); }
+html[data-skin="panes"] .seg button { border-radius: 4px; }
+html[data-skin="panes"] .seg button[aria-selected="true"] { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(42, 48, 55, .12); }
+html[data-skin="panes"] input:not([type="range"]):not([type="radio"]):not([type="checkbox"]), html[data-skin="panes"] textarea, html[data-skin="panes"] select { border-radius: 4px; }
+html[data-skin="panes"] .menu-panel { background: rgba(243, 245, 246, .96); border-right: 1px solid var(--pane-line); box-shadow: 30px 0 80px rgba(42, 48, 55, .12); border-radius: 0; }
+html[data-skin="panes"] .menu-top { background: transparent; color: var(--text); border-bottom: 1px solid var(--pane-line); }
+html[data-skin="panes"] .menu-avatar { background: rgba(255, 255, 255, .7); color: var(--text); box-shadow: inset 0 0 0 1px var(--pane-line); }
+html[data-skin="panes"] .menu-who b { font-weight: 600; letter-spacing: .02em; }
+html[data-skin="panes"] .settings-section .sub-head, html[data-skin="panes"] .settings-section > h3 { font-family: var(--font); font-size: 11.5px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: var(--text-2); }
+html[data-skin="panes"] .hm-dens input[type="range"] { accent-color: var(--text); }

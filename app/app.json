@@ -14,5 +14,5 @@
     "appId": "io.github.briktion.app"
   },
   "frame": "workspace",
-  "appearance": "dark"
+  "appearance": "light"
 }

@@ -14,6 +14,7 @@ import { renderPanel } from './panel.js';
 import { RotateTool } from './rotate.js';
 import { icon } from './icons.js';
 import { shrink, audioDuration } from './files.js';
+import { miniature } from './miniature.js';
 
 const { el } = ui;
 const NS = 'http://www.w3.org/2000/svg';
@@ -25,7 +26,12 @@ export default class Room extends Feature {
     this.views = this.storage.get('view', {});
     this.panelOpen = this.storage.get('panel', true);
     this.defineSlot('room.tools', 'A button in an open room\'s top bar: { id, label, icon, order, onClick(roomId) }.');
-    this.provide('room', { open: (id) => this.open(id), close: () => this.close(), get current() { return this.cur?.id || null; } });
+    const self = this;
+    this.provide('room', {
+      open: (id) => this.open(id), close: () => this.close(), get current() { return self.cur?.id || null; },
+      // The room's canvas in miniature (an <svg>, or null when it is empty), for its pane on Home.
+      miniature: (id) => { const r = this.m.room(id); return r ? miniature(r, this.m.items(id)) : null; },
+    });
     this.on('material:changed', ({ room, quiet }) => { if (this.cur && (!room || room === this.cur.id)) this.redraw({ quiet }); });
     this.player?.onTick((s) => this.tick(s));
     document.addEventListener('keydown', (e) => this.key(e));
@@ -156,12 +162,25 @@ export default class Room extends Feature {
     const room = this.room;
     if (!c || !room) return;
     if (this.titleEl !== document.activeElement) this.titleEl.value = room.title;
+    this.tint(room);
     this.undoBtn.disabled = !this.m.canUndo(room.id);
     this.redoBtn.disabled = !this.m.canRedo(room.id);
     this.drawLeft(room);
     this.layout();
     // Typing in the panel comes as quiet changes: the panel keeps its focus and isn't redrawn.
     if (!(quiet && this.panel.contains(document.activeElement))) this.drawPanel();
+  }
+
+  // The song's colour (room.color, set on its pane or in the panel) tints the whole room: the
+  // accent, the canvas wash and the force fields.
+  tint(room) {
+    const st = this.node.style;
+    if (room.color) {
+      st.setProperty('--tint', room.color);
+      st.setProperty('--accent', room.color);
+      st.setProperty('--accent-soft', `color-mix(in srgb, ${room.color} 16%, transparent)`);
+    } else for (const k of ['--tint', '--accent', '--accent-soft']) st.removeProperty(k);
+    this.node.classList.toggle('tinted', !!room.color);
   }
 
   drawLeft(room) {
