@@ -1,7 +1,12 @@
 import { test, assert } from 'folio/testing';
-import { logShare, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf, arc, pullPath } from '../blinds.js';
+import { lineLength, LINE_TOP, logShare, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf, arc, pullPath } from '../blinds.js';
 
 test('length on a log scale', () => {
+  // The play-line: starts 20% down, never runs off the pane, longer for longer songs.
+  assert.equal(LINE_TOP, 0.2);
+  assert.ok(lineLength(0) > 0 && lineLength(5) === lineLength(10));
+  assert.ok(lineLength(60) < lineLength(180) && lineLength(180) < lineLength(360));
+  assert.ok(LINE_TOP + lineLength(36000) <= 0.95);
   assert.equal(logShare(0), 0);
   assert.equal(logShare(600), 1);
   assert.equal(logShare(6000), 1);

@@ -14,7 +14,8 @@
 // stand (0 to 1).
 
 import { Feature, ui, time } from 'folio';
-import { logShare, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf, arc, pullPath } from './blinds.js';
+import { CHANGES } from './changes.js';
+import { lineLength, LINE_TOP, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf, arc, pullPath } from './blinds.js';
 import { wordmark } from './logo.js';
 
 const { el } = ui;
@@ -74,7 +75,8 @@ export default class Home extends Feature {
           el('button', { type: 'button', class: 'hm-ib', title: 'Menu: settings, room files, about', 'aria-label': 'Menu', onclick: () => this.app.shell.openMenu() }, icon('menu')),
           el('button', { type: 'button', class: 'hm-ib', title: 'Account', 'aria-label': 'Account', onclick: () => this.app.shell.openAccount?.() }, icon('account'))),
         el('label', { class: 'hm-find' }, icon('search'), this.search),
-        el('div', { class: 'hm-brand' }, wordmark({ size: 38 }))),
+        el('div', { class: 'hm-brand' }, wordmark({ size: 38 }),
+          el('button', { type: 'button', class: 'hm-ver', title: 'What\'s new', onclick: () => this.whatsNew() }, `v${this.app.config.version}`))),
       this.scene, nav(-1, 'Previous song (←)'), nav(1, 'Next song (→)'), this.info, this.scrollBar());
     container.append(this.root);
     this.wire();
@@ -173,20 +175,23 @@ export default class Home extends Feature {
     const room = p.room;
     const items = this.m.items(room.id).filter((x) => !x.binned);
     const unsorted = p.type === 'unsorted';
-    const len = this.m.length(room.id);
     const f = room.finished;
 
-    // Left edge, beside the title: the song's length as a line (log scale), with a triangle on top that plays the
-    // latest draft. That is all the play control is: the simplest mark that says "play".
+    // On the pane's very edge: the draft's play-line, starting 20% down, as long as the song (log
+    // scale), with a triangle on top that plays the latest draft. A song with no draft yet shows a
+    // grey triangle and a line fading out halfway down.
     let play = null;
-    if (!unsorted && f) {
-      play = el('button', { type: 'button', class: 'hm-play', 'aria-label': `Play the draft of ${room.title}`, title: `Play the draft: ${f.name} (Space)`,
-        onclick: (e) => { e.stopPropagation(); this.playDraft(room); } });
+    if (!unsorted) {
+      play = el('button', { type: 'button', class: 'hm-play', disabled: !f,
+        'aria-label': f ? `Play the draft of ${room.title}` : `${room.title} has no draft yet`,
+        title: f ? `Play the draft: ${f.name} (Space)` : 'No draft yet: add a finished track in the room',
+        onclick: (e) => { e.stopPropagation(); if (f) this.playDraft(room); } });
       play.addEventListener('pointerdown', (e) => e.stopPropagation());
     }
-    const pin = unsorted ? null : el('div', { class: `hm-pin${f ? ' has-draft' : ''}`, title: len ? `${mmss(len)} long` : 'No length yet' },
-      el('div', { class: 'hm-line', style: `--h:${Math.round(10 + logShare(len) * 78)}%` }, play),
-      el('small', {}, len ? mmss(len) : ''));
+    const sec = f?.seconds || 0; // the draft's own length, not the time scale
+    const pin = unsorted ? null : el('div', { class: `hm-pin${f ? ' has-draft' : ' no-draft'}`, title: f ? (sec ? `${mmss(sec)} long` : 'The draft') : 'No draft yet',
+      style: `--top:${LINE_TOP * 100}%;--h:${((f ? lineLength(sec) : 0.3) * 100).toFixed(1)}%` },
+      play, el('div', { class: 'hm-line' }), f && sec ? el('small', {}, mmss(sec)) : null);
 
     // The face: shown only once the pane is pulled out.
     let face;
@@ -224,7 +229,7 @@ export default class Home extends Feature {
     const node = el('div', { class: `hm-pane t-${p.type}${room.color ? ' tinted' : ''}`, 'data-i': i, 'data-room': room.id, style: room.color ? `--tint:${room.color}` : null },
       el('div', { class: 'hm-glass' },
         el('h2', { class: 'hm-name' }, unsorted ? 'Unsorted' : room.title),
-        face, pin));
+        face), pin);
     node.play = play;
     return node;
   }
@@ -297,7 +302,7 @@ export default class Home extends Feature {
     // The front pane stands a little right of the middle; pulled, it comes left, over the others,
     // to the middle.
     const base = PW * 0.14;
-    const R = Math.max(W * 0.5, PW * 1.5);
+    const R = Math.max(W * 0.3, PW * 1.05);
     const n = this.slats.length;
     for (const [i, s] of this.slats.entries()) {
       const d = i - this.pos;
@@ -481,7 +486,7 @@ export default class Home extends Feature {
   ticks() {
     const s = this.player?.state;
     for (const node of this.parts || []) {
-      if (!node.play) continue;
+      if (!node.play || node.play.disabled) continue;
       const on = !!s?.playing && s.key === `finished:${node.dataset.room}`;
       node.play.classList.toggle('on', on);
       node.play.setAttribute('aria-label', on ? 'Pause the draft' : 'Play the draft');
@@ -517,6 +522,18 @@ export default class Home extends Feature {
     d.setContent(ta, el('div', { class: 'row hm-jot-buttons' }, el('button', { type: 'button', class: 'btn primary', onclick: keep }, 'Keep')));
     d.open();
     setTimeout(() => ta.focus(), 30);
+  }
+
+  // The version mark opens this: what changed in each version.
+  whatsNew() {
+    const { version, build } = this.app.config;
+    const d = ui.dialog({ title: 'What\'s new', size: 'box', className: 'hm-news', onClose: () => d.element.remove() });
+    d.setContent(
+      el('p', { class: 'hm-news-now' }, `You have version ${version}${build ? ` (build ${build})` : ''}.`),
+      ...CHANGES.map((c) => el('section', { class: `hm-news-v${c.v === version ? ' now' : ''}` },
+        el('h3', {}, el('b', {}, `v${c.v}`), el('small', {}, c.date)),
+        el('ul', {}, c.notes.map((n) => el('li', {}, n))))));
+    d.open();
   }
 
   create() {
