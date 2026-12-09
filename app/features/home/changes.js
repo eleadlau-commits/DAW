@@ -3,6 +3,7 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
+  { v: '0.11.1', date: '2026-12-09', notes: ['Fixed: the folded panel rail showed the word "null" under its last icon.', 'Fixed: a panel opened from the folded rail slid under the top bar.'] },
   { v: '0.11.0', date: '2026-12-09', notes: [
     'The panel column folds to icons from its own edge (double-click it, or drag it narrow); no separate button.',
     'Folded, each icon opens just its own panel beside the rail.',

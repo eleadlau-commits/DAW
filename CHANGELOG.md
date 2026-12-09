@@ -4,6 +4,10 @@ Every version of Ripple, newest first. The app shows the same list from the vers
 (app/features/home/changes.js). Each merged change raises `version` in app/app.json and adds an entry
 to both. Release tags are `v<version>`; CI's `build-N` tags count builds.
 
+## 0.11.1 (2026-12-09)
+- Fixed: the folded panel rail showed the word "null" under its last icon.
+- Fixed: a panel opened from the folded rail slid under the top bar.
+
 ## 0.11.0 (2026-12-09)
 - The panel column folds to icons from its own edge (double-click it, or drag it narrow); no separate button.
 - Folded, each icon opens just its own panel beside the rail.

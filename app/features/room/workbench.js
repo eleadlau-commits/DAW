@@ -95,7 +95,7 @@ export class Workbench {
         ...right.map((G) => el('div', { class: 'wb-icons' }, G.panels.map((id) => el('button', { type: 'button', class: `wb-icon${this.fly === id ? ' on' : ''}`, 'data-panel': id,
           title: this.panels.get(id).title, 'aria-label': this.panels.get(id).title, 'aria-expanded': String(this.fly === id),
           onclick: (e) => this.openFly(this.fly === id ? null : id, e.currentTarget) }, icon(this.panels.get(id).icon))))),
-        this.flyNode());
+        ...[this.flyNode()].filter(Boolean)); // no flyout open: nothing (replaceChildren would write "null")
     } else {
       this.fly = null;
       this.right.replaceChildren(grip, el('div', { class: 'wb-bar' }, el('span', { class: 'wb-ws' }, this.presets[this.ws].label)),
