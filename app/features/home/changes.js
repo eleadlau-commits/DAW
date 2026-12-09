@@ -3,6 +3,14 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
+  { v: '0.14.0', date: '2026-12-09', notes: [
+    'Home: Add a song is now the first pane, on the left; Unsorted comes next, then the songs, newest first, so a new song stands right beside it.',
+    'Home: with a song pulled out, the next and back arrows (and the arrow keys) bring out the next song in its place.',
+    'Home: the pulled-out song glows white around its edge.',
+    'Send to is in the item\'s Properties, and on a new right-click menu on any item (Send to, Comment here, Put in the bin, Delete). It has left History.',
+    'The misty glow behind room items is off by default; turn it on in Settings, Rooms.',
+    'Play buttons follow one rule everywhere: press to play, press again to pause, press once more to carry on. Takes and the finished track in the panels now carry on from where they paused and show pause while they play.',
+    'Space: pauses whatever is playing; otherwise plays the selected recording, or the song. It never fires while typing and never also presses the button that has focus. Hold Space and drag to pan, as before.'] },
   { v: '0.13.0', date: '2026-12-09', notes: [
     '"Open in Lite" in a song\'s top bar opens the song in Ripple Lite, the arrangement DAW, in a new tab, with its recordings as clips (web only; Lite\'s address is in Settings).'] },
   { v: '0.12.0', date: '2026-12-09', notes: [

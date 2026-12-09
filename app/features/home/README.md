@@ -15,7 +15,7 @@ blind, all turned to the left: each pane's left edge, with its title and its dra
   (that is how they overlap at this angle), so nothing jumps to the front. A second click opens the
   room: the pane grows to fill the window and the room appears through it. Esc, or a click on empty
   space, puts it back.
-- **The ends.** Unsorted is first. The last pane is **Add a song**, and nothing stands past either
+- **The ends.** The first pane, on the left, is **Add a song**; Unsorted comes next, then the songs, newest first. Nothing stands past either
   end. There is no separate New song button.
 - **On a pane.** The title runs down the left edge. Beside it, a line shows the song's
   length on a log scale, topped by a triangle that plays the latest draft (Space). Pulled out, a

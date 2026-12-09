@@ -16,7 +16,7 @@ import { Feature, ui } from 'folio';
 import { Canvas, drag } from './canvas.js';
 import * as G from './geometry.js';
 import { makeRuler, makeStrip, makeBox, makePicture, mmss } from './objects.js';
-import { propertiesPanel, objectsPanel, setFolds } from './panel.js';
+import { propertiesPanel, objectsPanel, setFolds, sendTargets, sendTo } from './panel.js';
 import { transformPanel } from './transform.js';
 import { appearancePanel, stripLook } from './appearance.js';
 import { commentLayersPanel, commentsListPanel, anchorLabel } from './comments.js';
@@ -42,6 +42,8 @@ export default class Room extends Feature {
     this.folded = new Set(this.storage.get('folded', []));
     this.commentFilter = 'all';
     this.commentLook = this.storage.get('commentLook', 'pins');
+    this.glow = this.storage.get('glow', false); // the misty glow behind each item: off unless chosen
+    this.add('settings', { id: 'room', title: 'Rooms', order: 6, render: () => this.roomSettings() });
     this.defineSlot('room.tools', 'A button in an open room\'s top bar: { id, label, icon, order, onClick(roomId) }.');
     const self = this;
     this.provide('room', {
@@ -96,6 +98,7 @@ export default class Room extends Feature {
     if (this.canvas) this.views[c.id] = { x: Math.round(this.canvas.x), y: Math.round(this.canvas.y), z: Math.round(this.canvas.z * 1000) / 1000 };
     this.storage.set('view', this.views);
     this.rotate?.close();
+    this.closeItemMenu();
     if (this.player?.state.playing && this.player.state.roomId === c.id) this.player.pause();
     this.resizeObs?.disconnect();
     this.cur = null;
@@ -150,9 +153,10 @@ export default class Room extends Feature {
       canPan: (e) => this.cur?.tool === 'hand' || this.spaceDown || e.button === 1,
     });
     // Each item's force field: a soft, misty glow on the canvas behind it.
-    this.fieldLayer = el('div', { class: 'rp-fields', 'aria-hidden': 'true' });
+    this.fieldLayer = el('div', { class: 'rp-fields', 'aria-hidden': 'true', hidden: !this.glow });
     this.canvas.world.append(this.fieldLayer, this.lines);
     this.layer = el('div', { class: 'rp-objects' });
+    this.layer.addEventListener('contextmenu', (e) => this.itemMenu(e));
     this.noteLayer = el('div', { class: 'rp-notes' });
     this.canvas.world.append(this.layer, this.noteLayer);
     // The Comment tool takes the click before anything under it does.
@@ -398,6 +402,47 @@ export default class Room extends Feature {
     return btn;
   }
 
+  // Settings → Rooms: the glow behind items.
+  roomSettings() {
+    return el('label', { class: 'rp-set' },
+      el('span', {}, el('b', {}, 'Item glow'), el('small', {}, 'A soft, misty light behind each thing in a room, strongest for what is in the song.')),
+      el('input', { type: 'checkbox', role: 'switch', checked: this.glow, 'aria-label': 'Item glow',
+        onchange: (e) => { this.glow = e.target.checked; this.storage.set('glow', this.glow); if (this.fieldLayer) this.fieldLayer.hidden = !this.glow; } }));
+  }
+
+  // Right-click on an item: the things done to a whole item, in one short menu.
+  itemMenu(e) {
+    const node = e.target.closest?.('[data-id]');
+    const id = node?.dataset.id;
+    const item = id && id !== 'ruler' ? this.m.item(id) : null;
+    if (!item || !this.cur) return;
+    e.preventDefault();
+    this.closeItemMenu();
+    if (this.cur.sel?.type !== 'item' || this.cur.sel.id !== id) this.select({ type: 'item', id });
+    const close = () => this.closeItemMenu();
+    const mi = (label, ic, fn, cls = '') => el('button', { type: 'button', class: `dk-mitem ${cls}`, role: 'menuitem', onclick: () => { close(); fn(); } },
+      el('i', { class: 'dk-tick' }), ic ? icon(ic) : null, el('span', {}, label));
+    const others = sendTargets(this);
+    const menu = el('div', { class: 'dk-menu rp-ctx', role: 'menu' },
+      others.length ? el('div', { class: 'dk-mgroup' }, el('small', {}, 'Send to'),
+        others.map((r) => mi(r.kind === 'unsorted' ? 'Unsorted' : r.title, r.kind === 'unsorted' ? 'inbox' : 'disc', () => sendTo(this, id, r.id)))) : null,
+      el('div', { class: 'dk-mgroup' }, others.length ? el('small', {}, 'This item') : null,
+        mi('Comment here', 'comment', () => this.commentHere()),
+        mi(item.binned ? 'Take out of the bin' : 'Put in the bin', 'bin', () => this.m.bin(id, !item.binned)),
+        mi('Delete', 'trash', () => this.removeSelected(), 'danger')));
+    this.node.append(menu);
+    const r = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, Math.min(e.clientX, innerWidth - r.width - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(e.clientY, innerHeight - r.height - 8))}px`;
+    const away = (ev) => { if (!menu.contains(ev.target)) close(); };
+    const esc = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } };
+    document.addEventListener('pointerdown', away, true);
+    document.addEventListener('keydown', esc, true);
+    this.ctx = { menu, off: () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', esc, true); } };
+  }
+
+  closeItemMenu() { if (this.ctx) { this.ctx.off(); this.ctx.menu.remove(); this.ctx = null; } }
+
   setCommentLook(v) { this.commentLook = v; this.storage.set('commentLook', v); this.layout(); this.drawPanels(['clayers']); }
 
   anchorLabel(c) { return anchorLabel(this, c); }
@@ -422,11 +467,43 @@ export default class Room extends Feature {
 
   // ---- Playback ----
 
+  // Every play button follows one rule: pressed while its own sound plays, it pauses; pressed
+  // again, it carries on from where it stopped; anything else playing stops first.
   playSong() {
     const s = this.player?.state;
     if (s?.playing && s.mode === 'song' && s.roomId === this.cur.id) return this.player.pause();
     const from = s?.mode === 'song' && s.roomId === this.cur.id ? s.t : 0;
     this.player?.playSong(this.cur.id, from);
+  }
+
+  playRec(id, takeId = null) {
+    const s = this.player?.state;
+    const item = this.m.item(id);
+    const take = takeId || item?.active;
+    const same = s?.mode === 'rec' && s.itemId === id && (!take || s.takeId === take);
+    if (same && s.playing) return this.player.pause();
+    this.player?.playRecording(id, same ? s.t : 0, takeId);
+  }
+
+  playFinished() {
+    const f = this.room?.finished;
+    if (!f) return;
+    const key = `finished:${this.cur.id}`;
+    const s = this.player?.state;
+    if (s?.key === key && s.playing) return this.player.pause();
+    this.player?.playMedia(f.media, s?.key === key ? s.t : 0, key);
+  }
+
+  // Space: if anything is playing, it pauses. Otherwise the selected recording plays (or carries
+  // on), or else the song does. Held down and dragged, it pans instead.
+  spacePlay() {
+    const s = this.player?.state;
+    if (s?.playing) return this.player.pause();
+    const sel = this.cur.sel;
+    const item = sel?.type === 'item' ? this.m.item(sel.id) : null;
+    if (item?.kind === 'memo' && item.takes?.length) return this.playRec(item.id);
+    if (s?.key === `finished:${this.cur.id}` && s.t > 0) return this.playFinished();
+    return this.playSong();
   }
 
   tick(s) {
@@ -438,7 +515,13 @@ export default class Room extends Feature {
     const songMode = s.mode === 'song' && s.roomId === room.id;
     this.playBtn.replaceChildren(icon(songMode && s.playing ? 'pause' : 'play'));
     this.playBtn.classList.toggle('on', songMode && s.playing);
-    this.timeEl.textContent = songMode || s.mode === 'rec' ? mmss(s.t) : '0:00';
+    const finMode = s.key === `finished:${room.id}`;
+    this.timeEl.textContent = songMode || finMode || (s.mode === 'rec' && s.roomId === room.id) ? mmss(s.t) : '0:00';
+    // Play buttons in the panels (takes, the finished track) follow along without a redraw.
+    for (const b of this.node.querySelectorAll('[data-play]')) {
+      const on = !!s.playing && s.key === b.dataset.play;
+      if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.replaceChildren(icon(on ? 'pause' : 'play')); }
+    }
     c.parts.get('ruler')?.playhead(songMode ? s.t : null, ruler);
     this.timelineHead?.(songMode ? s.t : null);
     const nowT = songMode ? s.t : null;
@@ -523,7 +606,26 @@ export default class Room extends Feature {
     if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); if (e.shiftKey) this.m.redo(this.cur.id); else this.m.undo(this.cur.id); return; }
     if (mod && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); this.m.redo(this.cur.id); return; }
     if (typing) { if (e.key === 'Escape') e.target.blur(); return; }
-    if (e.key === ' ') { e.preventDefault(); if (!e.repeat) { this.spaceDown = true; const up = (ev) => { if (ev.key === ' ') { document.removeEventListener('keyup', up); this.spaceDown = false; if (!this.canvas.panned) this.playSong(); } }; this.canvas.panned = false; document.addEventListener('keyup', up); } return; }
+    if (e.key === ' ') {
+      e.preventDefault();
+      if (e.target.matches?.('button')) e.target.blur(); // never also press the focused button
+      if (!e.repeat && !this.spaceDown) {
+        this.spaceDown = true;
+        this.canvas.panned = false;
+        // A press and release plays or pauses; the window losing focus mid-press does nothing.
+        const finish = (play) => {
+          document.removeEventListener('keyup', up);
+          removeEventListener('blur', lost);
+          this.spaceDown = false;
+          if (play && !this.canvas.panned && this.cur) this.spacePlay();
+        };
+        const up = (ev) => { if (ev.key === ' ') { ev.preventDefault(); finish(true); } };
+        const lost = () => finish(false);
+        document.addEventListener('keyup', up);
+        addEventListener('blur', lost);
+      }
+      return;
+    }
     const k = e.key.toLowerCase();
     if (k === 'v') this.setTool('select');
     else if (k === 'h') this.setTool('hand');
@@ -615,9 +717,7 @@ export default class Room extends Feature {
   wireStrip(part, id) {
     const c = () => this.cur;
     part.play.addEventListener('click', () => {
-      const s = this.player?.state;
-      if (s?.playing && s.mode === 'rec' && s.itemId === id) this.player.pause();
-      else this.player?.playRecording(id, s?.mode === 'rec' && s.itemId === id ? s.t : 0);
+      this.playRec(id);
     });
     part.takes.addEventListener('click', () => {
       const item = this.m.item(id);

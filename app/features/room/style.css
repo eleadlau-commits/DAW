@@ -915,3 +915,16 @@ html[data-skin="panes"] .rp-room .pn-btn.primary:hover { background: color-mix(i
 .rp-room > .rp-left, .rp-room > .rp-main, .rp-room > .rp-panel { grid-row: 2; }
 .rp-top .rp-back { padding-left: 0; }
 .rp-top .rp-home { width: 32px; height: 30px; }
+
+/* The item glow is off unless chosen in Settings → Rooms. */
+.rp-fields[hidden] { display: none; }
+/* Right-click menu on an item. */
+.rp-ctx { max-height: min(70vh, 480px); overflow: auto; }
+.rp-ctx .dk-mitem span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-ctx .dk-mitem.danger, .rp-ctx .dk-mitem.danger svg { color: #a2463c; }
+.rp-ctx .dk-tick { display: none; }
+/* Settings → Rooms */
+.rp-set { display: flex; align-items: center; gap: 16px; justify-content: space-between; cursor: pointer; }
+.rp-set > span { display: grid; gap: 2px; }
+.rp-set small { color: var(--muted); font-size: var(--fs-s); }
+.rp-set input { width: 18px; height: 18px; accent-color: #4a535b; flex: none; }
