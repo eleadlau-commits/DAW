@@ -33,7 +33,8 @@ from Home to a room to a dialog, follows the same few rules.
 ## 5. Editors work like editors
 - Rooms follow the layout of professional desktop editors, such as Adobe's apps:
   - a tool rail on the left (the tools, then the things you can add);
-  - an options bar along the top that changes with the selection;
+  - a top bar for the song only (play, title, undo, zoom, Window); nothing about the selection
+    sits there: the selection lives in the panels, and its place and turn only in Transform;
   - docked panels, **one panel per job**, never mixed: Properties (what the thing is), Transform
     (where it sits and how it is turned, as typed numbers), Appearance (how it looks), Objects
     (everything in the room); and Comments in a dock of their own (Comment layers, Comments);

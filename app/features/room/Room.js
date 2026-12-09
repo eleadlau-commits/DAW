@@ -1,7 +1,7 @@
 // Room: one song's workspace, full screen. An endless canvas holding the song's time scale (the
 // ruler, at any angle, with its sections), recording strips (on the ruler in lanes, or free),
 // lyric and text boxes (hung on a moment of the ruler or of a recording, or free) and pictures.
-// Laid out like a desktop editor: a tool rail, an options bar, and docked panels, one per job:
+// Laid out like a desktop editor: a tool rail, a top bar for the song, and docked panels, one per job:
 // Properties (what it is), Transform (where it sits, how it is turned), Appearance (how it looks),
 // Objects (everything in the room); and a Comments dock of its own (comment layers, comments).
 // Comments are objects on the canvas too (notes.js), anchored to anything or floating.
@@ -131,12 +131,12 @@ export default class Room extends Feature {
         add('picture', 'Add a picture', () => this.addPicture()),
         add('audio', 'Add an audio file', () => this.addAudio())),
       this.railFoot);
-    this.options = el('div', { class: 'rp-group rp-options' });
+    this.options = el('div', { class: 'rp-options', 'aria-hidden': 'true' });
     this.top = el('header', { class: 'rp-top' },
       el('div', { class: 'rp-group rp-transport' }, this.playBtn, this.timeEl),
       el('div', { class: 'rp-group rp-name' }, this.titleEl),
       this.options,
-      el('div', { class: 'rp-group rp-hist' }, this.undoBtn, this.redoBtn, b('minus', 'Zoom out (−)', () => this.canvas.zoomBy(1 / 1.25)), this.zoomEl, b('plus', 'Zoom in (+)', () => this.canvas.zoomBy(1.25))),
+      el('div', { class: 'rp-group rp-hist' }, this.undoBtn, this.redoBtn, b('minus', 'Zoom out (−)', () => this.canvas.zoomBy(1 / 1.25)), this.zoomEl, b('plus', 'Zoom in (+)', () => this.canvas.zoomBy(1.25)), b('fit', 'Fit everything in view (0)', () => this.fit())),
       el('div', { class: 'rp-group rp-more' }, ...extra, this.windowButton(), b('panel', 'Show or hide the panels (P)', () => this.togglePanel(), 'rp-ptoggle')));
 
     this.stage = el('div', { class: 'rp-stage', 'data-own-swipe': '' });
@@ -233,36 +233,9 @@ export default class Room extends Feature {
     this.drawOptions(room);
   }
 
-  // The options bar: what is selected, and the few things you do to it most.
-  drawOptions(room = this.room) {
-    if (!this.options || !room) return;
-    const sel = this.cur?.sel;
-    const b = (name, label, fn) => el('button', { type: 'button', class: 'rp-ob', title: label, onclick: fn }, icon(name), el('span', {}, label.replace(/ \(.*\)$/, '')));
-    const names = { memo: 'Recording', lyrics: 'Lyrics', words: 'Note', picture: 'Picture' };
-    let kind; let angle = null; const acts = [];
-    if (sel?.type === 'item') {
-      const it = this.m.item(sel.id);
-      if (!it) { this.options.replaceChildren(); return; }
-      kind = names[it.kind];
-      angle = this.cur.parts.get(it.id)?.pos?.angle ?? it.angle ?? 0;
-      acts.push(b('rotate', 'Rotate (R)', () => this.setTool('rotate')));
-      if (angle) acts.push(b('fit', 'Level', () => this.m.updateItem(it.id, { angle: 0 })));
-      acts.push(b('trash', 'Delete (Del)', () => this.removeSelected()));
-    } else if (sel?.type === 'comment') {
-      kind = 'Comment';
-      acts.push(b('trash', 'Delete (Del)', () => this.removeSelected()));
-    } else if (sel?.type === 'marker') {
-      kind = 'Section';
-      acts.push(b('trash', 'Delete (Del)', () => this.removeSelected()));
-    } else if (room.kind !== 'unsorted') {
-      kind = sel?.type === 'ruler' ? 'Time scale' : 'Song';
-      angle = room.ruler.angle;
-      acts.push(b('rotate', 'Rotate (R)', () => { this.select({ type: 'ruler' }); this.setTool('rotate'); }));
-      acts.push(b('fit', 'Fit (0)', () => this.fit()));
-    } else kind = 'Unsorted';
-    this.options.replaceChildren(el('span', { class: 'rp-okind' }, kind),
-      angle != null ? el('span', { class: 'rp-oangle', title: 'Angle' }, `${Math.round(angle * 10) / 10}°`) : null, ...acts);
-  }
+  // No options bar: the top bar is for the song (play, title, history, view). What is selected is
+  // shown and edited only in the panels: Properties, Transform, Appearance.
+  drawOptions() {}
 
   // Positions everything from the data (and any drag in progress), creating and removing parts.
   layout() {

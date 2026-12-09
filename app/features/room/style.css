@@ -419,6 +419,7 @@ select.pn-input { appearance: auto; }
   .rp-name { min-width: 100px; }
   .rp-title { font-size: 17px; }
   .rp-hist .rp-zoom, .rp-hist .rp-tb:nth-of-type(n+3) { display: none; }
+  .rp-options { display: none; }
   .rt-bar { bottom: calc(10px + env(safe-area-inset-bottom)); }
   .rt-seg > span { display: none; }
   .rp-fab { display: grid; place-items: center; position: absolute; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 6; width: 50px; height: 50px; border-radius: 50%;
