@@ -96,6 +96,18 @@
 .rp-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 .rp-objects { position: absolute; left: 0; top: 0; }
 .rp-objects > * { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+/* Force fields: a misty glow behind each item */
+.rp-fields { position: absolute; left: 0; top: 0; pointer-events: none; }
+.rp-field {
+  --kc: var(--k-words);
+  position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--kc) 34%, transparent), color-mix(in srgb, var(--kc) 12%, transparent) 55%, transparent);
+  opacity: calc(var(--fs, .5) * .55); mix-blend-mode: screen; transition: opacity .6s ease, transform .25s ease-out;
+}
+.rp-field.k-memo { --kc: var(--k-memo); } .rp-field.k-lyrics { --kc: var(--k-lyrics); } .rp-field.k-picture { --kc: var(--k-picture); }
+.rp-field.lit { opacity: calc(.35 + var(--fs, .5) * .65); animation: rp-breathe 2.4s ease-in-out infinite; }
+@keyframes rp-breathe { 50% { filter: brightness(1.25); } }
+@media (prefers-reduced-motion: reduce) { .rp-field.lit { animation: none; } }
 .rp-lines { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; z-index: 2; }
 .rp-thread { fill: none; stroke: var(--k-lyrics); stroke-width: calc(1.4px / var(--z, 1)); stroke-dasharray: calc(4px / var(--z, 1)) calc(4px / var(--z, 1)); opacity: .7; }
 .rp-thread.to-rec { stroke: var(--k-memo); }
@@ -411,3 +423,115 @@ select.pn-input { appearance: auto; }
   .rp-fab { display: grid; place-items: center; position: absolute; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 6; width: 50px; height: 50px; border-radius: 50%;
     border: 1px solid var(--glass-edge); background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(12px); box-shadow: var(--shadow-lg); color: var(--text); }
 }
+
+/* ===== Skin: Close panes. The room in the same washed-out, misty light (colours come from the
+   variables Home sets on html[data-skin="panes"]): flat chrome, thin frosted edges. ===== */
+html[data-skin="panes"] .rp-room svg { stroke-width: 1.5; }
+html[data-skin="panes"] .rp-left { background: linear-gradient(180deg, #edf0f2, var(--bg)); }
+html[data-skin="panes"] .rp-home { border-radius: 4px; background: rgba(255, 255, 255, .5); }
+html[data-skin="panes"] .rp-lname { font-family: var(--font); font-size: 12px; font-weight: 600; letter-spacing: .32em; text-transform: uppercase; }
+html[data-skin="panes"] .rp-ltag i { box-shadow: none; }
+html[data-skin="panes"] .rp-top { background: rgba(240, 243, 245, .85); }
+html[data-skin="panes"] .rp-title { font-family: var(--font); font-size: 14px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }
+html[data-skin="panes"] .rp-play { width: 34px; height: 34px; }
+html[data-skin="panes"] .rp-play.on { box-shadow: 0 0 0 4px var(--accent-soft); }
+html[data-skin="panes"] .rp-tb, html[data-skin="panes"] .rp-add, html[data-skin="panes"] .rp-zoom, html[data-skin="panes"] .rp-add.rp-rec { border-radius: 4px; }
+html[data-skin="panes"] .rp-stage { background-color: var(--bg); background-image: radial-gradient(circle at 1px 1px, rgba(42, 48, 55, .07) 1px, transparent 1.4px); }
+html[data-skin="panes"] .rp-stage::after { background: radial-gradient(ellipse at 50% 40%, transparent 50%, rgba(214, 220, 224, .7) 100%); }
+html[data-skin="panes"] .rp-track::before { background: rgba(42, 48, 55, .55); height: 1px; top: 14px; }
+html[data-skin="panes"] .rp-ruler.sel .rp-track::before { background: var(--accent); box-shadow: none; height: 1.5px; }
+html[data-skin="panes"] .rp-ticks i { background: rgba(42, 48, 55, .25); }
+html[data-skin="panes"] .rp-ticks i.maj { background: rgba(42, 48, 55, .45); }
+html[data-skin="panes"] .rp-mark-span { background: none; border-left-color: rgba(42, 48, 55, .12); }
+html[data-skin="panes"] .rp-flag { border-radius: 2px; background: rgba(255, 255, 255, .6); border-color: rgba(42, 48, 55, .18); color: var(--muted); }
+html[data-skin="panes"] .rp-flag::after { background: rgba(42, 48, 55, .2); }
+html[data-skin="panes"] .rp-flag small { color: var(--muted); }
+html[data-skin="panes"] .rp-mark.sel .rp-flag { background: var(--text); }
+html[data-skin="panes"] .rp-mark.sel .rp-flag b, html[data-skin="panes"] .rp-mark.sel .rp-flag small { color: #fff; }
+html[data-skin="panes"] .rp-head { box-shadow: none; }
+html[data-skin="panes"] .rp-strip { border-radius: 3px; background: rgba(255, 255, 255, .45); box-shadow: 0 6px 18px rgba(42, 48, 55, .06); border-color: rgba(42, 48, 55, .14); border-left: 1px solid #fff; }
+html[data-skin="panes"] .rp-strip.sel { box-shadow: 0 0 0 1.5px var(--accent); }
+html[data-skin="panes"] .rp-wave { color: rgba(93, 141, 149, .55); }
+html[data-skin="panes"] .rp-sname { text-shadow: none; }
+html[data-skin="panes"] .rp-splay { color: #fff; }
+html[data-skin="panes"] .rp-takes { background: rgba(42, 48, 55, .08); }
+html[data-skin="panes"] .rp-shead { background: var(--text); box-shadow: none; }
+html[data-skin="panes"] .rp-box { border-radius: 3px; background: rgba(255, 255, 255, .55); backdrop-filter: blur(8px); box-shadow: 0 10px 30px rgba(42, 48, 55, .07);
+  border: 0; border-left: 1px solid #fff; border-right: 1px solid rgba(42, 48, 55, .12); }
+html[data-skin="panes"] .rp-box.sel, html[data-skin="panes"] .rp-box.editing { box-shadow: 0 0 0 1.5px var(--accent), 0 10px 30px rgba(42, 48, 55, .08); background: rgba(255, 255, 255, .75); }
+html[data-skin="panes"] .rp-box.now { box-shadow: 0 0 0 1.5px var(--kc), 0 0 30px rgba(93, 141, 149, .2); }
+html[data-skin="panes"] .rp-box.now .rp-btext { color: var(--text); }
+html[data-skin="panes"] .rp-ver.on { color: #fff; }
+html[data-skin="panes"] .rp-pin { background: #fff; }
+html[data-skin="panes"] .rp-box.hung .rp-pin { color: #fff; }
+html[data-skin="panes"] .rp-knot, html[data-skin="panes"] .rp-knot.to-rec { fill: #fff; }
+html[data-skin="panes"] .rp-pic { border-radius: 3px; box-shadow: 0 12px 30px rgba(42, 48, 55, .1); border: 0; border-left: 1px solid #fff; }
+html[data-skin="panes"] .rp-panel { background: #eef1f3; }
+html[data-skin="panes"] .pn-input, html[data-skin="panes"] .pn-btn, html[data-skin="panes"] .pn-text, html[data-skin="panes"] .pn-c, html[data-skin="panes"] .pn-cadd,
+html[data-skin="panes"] .pn-layers, html[data-skin="panes"] .pn-final { border-radius: 4px; }
+html[data-skin="panes"] .pn-input, html[data-skin="panes"] .pn-text, html[data-skin="panes"] .pn-c, html[data-skin="panes"] .pn-cadd, html[data-skin="panes"] .pn-final, html[data-skin="panes"] .pn-layers { background: rgba(255, 255, 255, .7); }
+html[data-skin="panes"] .pn-play { color: #fff; }
+html[data-skin="panes"] .rt-bar { border-radius: 4px; background: rgba(243, 245, 246, .92); }
+html[data-skin="panes"] .rt-face { fill: rgba(255, 255, 255, .35); }
+html[data-skin="panes"] .rt-handle { stroke: #fff; filter: none; }
+html[data-skin="panes"] .rt-input { background: #fff; }
+
+/* Toned down, the Träumerei way: square corners, quiet ink, words that float without a card
+   (a pale veil shows only on hover or selection), spaced capitals for labels, hairlines. */
+html[data-skin="panes"] .rp-room { --font-label: var(--font); }
+html[data-skin="panes"] .rp-room :is(.rp-box, .rp-strip, .rp-pic, .rp-flag, .rp-tb, .rp-add, .rp-zoom, .rp-home, .pn-input, .pn-btn, .pn-text, .pn-c, .pn-cadd, .pn-layers, .pn-final, .pn-tag, .pn-chip, .pn-vtab, .rt-bar, .rt-n, .rt-chip, .rt-input, .rt-seg button, .rt-done, .rp-takes, .rp-ver) { border-radius: 0 !important; }
+html[data-skin="panes"] .rp-field { mix-blend-mode: multiply; opacity: calc(.35 + var(--fs, .5) * .65); background: radial-gradient(closest-side, color-mix(in srgb, var(--kc) 42%, transparent), color-mix(in srgb, var(--kc) 16%, transparent) 50%, transparent); filter: saturate(.75); }
+html[data-skin="panes"] .rp-field.lit { opacity: 1; }
+html[data-skin="panes"] .rp-stage { background-image: none; }
+html[data-skin="panes"] .rp-box { background: transparent; backdrop-filter: none; box-shadow: none; border: 0; border-left: 1px solid transparent; padding: 6px 12px 12px; transition: background .25s, border-color .25s; }
+html[data-skin="panes"] .rp-box:hover { background: rgba(255, 255, 255, .35); border-left-color: rgba(255, 255, 255, .9); }
+html[data-skin="panes"] .rp-box.sel, html[data-skin="panes"] .rp-box.editing { background: rgba(250, 251, 252, .7); backdrop-filter: blur(10px); border-left-color: #fff; box-shadow: 0 0 0 1px rgba(42, 48, 55, .1), 0 12px 40px rgba(42, 48, 55, .08); }
+html[data-skin="panes"] .rp-box.now { background: rgba(255, 255, 255, .45); box-shadow: none; }
+html[data-skin="panes"] .rp-bhead { font-size: 9.5px; letter-spacing: .22em; color: var(--muted); opacity: .8; }
+html[data-skin="panes"] .rp-bkind svg { display: none; }
+html[data-skin="panes"] .rp-btext { color: var(--text); }
+html[data-skin="panes"] .rp-box.k-lyrics .rp-btext { font-size: calc(var(--size, 17px) * 1.18); }
+html[data-skin="panes"] .rp-pin { opacity: 0; width: 22px; height: 22px; margin-left: -11px; bottom: -11px; border-radius: 0 !important; transform: rotate(45deg); }
+html[data-skin="panes"] .rp-pin svg { transform: rotate(-45deg); }
+html[data-skin="panes"] .rp-box:hover .rp-pin, html[data-skin="panes"] .rp-box.sel .rp-pin, html[data-skin="panes"] .rp-box.hung .rp-pin { opacity: 1; }
+html[data-skin="panes"] .rp-box.hung:not(:hover):not(.sel) .rp-pin { opacity: .55; }
+html[data-skin="panes"] .rp-pin:hover { transform: rotate(45deg) scale(1.15); }
+html[data-skin="panes"] .rp-strip { background: rgba(255, 255, 255, .25); box-shadow: none; border: 0; border-left: 1px solid rgba(255, 255, 255, .95); border-bottom: 1px solid rgba(42, 48, 55, .14); }
+html[data-skin="panes"] .rp-wave { color: rgba(42, 48, 55, .32); }
+html[data-skin="panes"] .rp-strip.playing .rp-wave { color: var(--accent); }
+html[data-skin="panes"] .rp-sbar { font-size: 10px; letter-spacing: .08em; }
+html[data-skin="panes"] .rp-splay { background: var(--text); width: 16px; height: 16px; }
+html[data-skin="panes"] .rp-flag { background: transparent; border: 0; border-bottom: 1px solid rgba(42, 48, 55, .35); padding: 2px 4px; }
+html[data-skin="panes"] .rp-flag b { font-weight: 500; font-size: 10.5px; letter-spacing: .22em; text-transform: uppercase; }
+html[data-skin="panes"] .rp-flag::after { height: 32px; }
+html[data-skin="panes"] .rp-ticks span { letter-spacing: .06em; }
+html[data-skin="panes"] .rp-end { border-radius: 0; transform: rotate(45deg); width: 12px; height: 12px; right: -6px; top: -6px; border-width: 1px; background: var(--bg); }
+html[data-skin="panes"] .rp-pic { box-shadow: none; }
+html[data-skin="panes"] .rp-thread { stroke-width: calc(1px / var(--z, 1)); }
+html[data-skin="panes"] .rp-knot { stroke-width: calc(1.2px / var(--z, 1)); }
+html[data-skin="panes"] .rp-top .rp-group + .rp-group { border-left-color: transparent; }
+html[data-skin="panes"] .rp-add span, html[data-skin="panes"] .pn-sec h3, html[data-skin="panes"] .pn-cglabel { letter-spacing: .2em; text-transform: uppercase; font-size: 10.5px; }
+html[data-skin="panes"] .pn-sec { border-bottom-color: transparent; }
+html[data-skin="panes"] .pn-input, html[data-skin="panes"] .pn-text { background: transparent !important; border: 0; border-bottom: 1px solid rgba(42, 48, 55, .2); }
+html[data-skin="panes"] .pn-input:focus, html[data-skin="panes"] .pn-text:focus { border-bottom-color: var(--text); }
+html[data-skin="panes"] .pn-text { border: 1px solid rgba(42, 48, 55, .14); }
+html[data-skin="panes"] .pn-btn { background: transparent; border-color: rgba(42, 48, 55, .18); }
+
+/* Song colour (room.color, picked on its pane or in the panel): a wash over the canvas, the accent,
+   and force fields leaning toward it. */
+.rp-room.tinted .rp-stage { background-color: color-mix(in srgb, var(--tint) 7%, var(--bg)); }
+.rp-room.tinted .rp-left { box-shadow: inset -2px 0 0 color-mix(in srgb, var(--tint) 55%, transparent); }
+.rp-room.tinted .rp-field { --kc: color-mix(in srgb, var(--tint) 55%, var(--k-memo)); }
+.rp-room.tinted .rp-field.k-lyrics { --kc: color-mix(in srgb, var(--tint) 55%, var(--k-lyrics)); }
+.rp-room.tinted .rp-field.k-picture { --kc: color-mix(in srgb, var(--tint) 55%, var(--k-picture)); }
+.pn-tints .pn-sw.none { background: linear-gradient(135deg, rgba(255, 255, 255, .9), rgba(220, 226, 230, .6)); }
+html[data-skin="panes"] .rp-room.tinted .rp-left { background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 12%, #edf0f2), var(--bg)); }
+html[data-skin="panes"] .rp-room.tinted .rp-top { background: color-mix(in srgb, var(--tint) 6%, rgba(240, 243, 245, .88)); }
+
+/* A room's canvas in miniature (miniature.js), as Home shows it on the song's pane. */
+.rp-mini { width: 100%; height: 100%; overflow: visible; --mc: var(--tint, var(--accent)); }
+.rp-mini .m-ruler { stroke: color-mix(in srgb, var(--text) 70%, transparent); stroke-width: 1.4; }
+.rp-mini .m-mark { stroke: color-mix(in srgb, var(--text) 45%, transparent); stroke-width: 1; }
+.rp-mini .m-strip { fill: color-mix(in srgb, var(--mc) 45%, transparent); stroke: color-mix(in srgb, var(--mc) 85%, transparent); stroke-width: 1; }
+.rp-mini .m-lyrics, .rp-mini .m-note { fill: color-mix(in srgb, var(--kc, var(--text)) 8%, rgba(255, 255, 255, .55)); stroke: color-mix(in srgb, var(--kc, var(--text)) 45%, transparent); stroke-width: 1; }
+.rp-mini .m-picture { fill: color-mix(in srgb, var(--text) 22%, transparent); stroke: none; }

@@ -14,6 +14,7 @@ import { renderPanel } from './panel.js';
 import { RotateTool } from './rotate.js';
 import { icon } from './icons.js';
 import { shrink, audioDuration } from './files.js';
+import { miniature } from './miniature.js';
 
 const { el } = ui;
 const NS = 'http://www.w3.org/2000/svg';
@@ -25,7 +26,12 @@ export default class Room extends Feature {
     this.views = this.storage.get('view', {});
     this.panelOpen = this.storage.get('panel', true);
     this.defineSlot('room.tools', 'A button in an open room\'s top bar: { id, label, icon, order, onClick(roomId) }.');
-    this.provide('room', { open: (id) => this.open(id), close: () => this.close(), get current() { return this.cur?.id || null; } });
+    const self = this;
+    this.provide('room', {
+      open: (id) => this.open(id), close: () => this.close(), get current() { return self.cur?.id || null; },
+      // The room's canvas in miniature (an <svg>, or null when it is empty), for its pane on Home.
+      miniature: (id) => { const r = this.m.room(id); return r ? miniature(r, this.m.items(id)) : null; },
+    });
     this.on('material:changed', ({ room, quiet }) => { if (this.cur && (!room || room === this.cur.id)) this.redraw({ quiet }); });
     this.player?.onTick((s) => this.tick(s));
     document.addEventListener('keydown', (e) => this.key(e));
@@ -118,7 +124,9 @@ export default class Room extends Feature {
       onChange: (cv) => { this.zoomEl.textContent = `${Math.round(cv.z * 100)}%`; this.rotate?.position(); },
       canPan: (e) => this.cur?.tool === 'hand' || this.spaceDown || e.button === 1,
     });
-    this.canvas.world.append(this.lines);
+    // Each item's force field: a soft, misty glow on the canvas behind it.
+    this.fieldLayer = el('div', { class: 'rp-fields', 'aria-hidden': 'true' });
+    this.canvas.world.append(this.fieldLayer, this.lines);
     this.layer = el('div', { class: 'rp-objects' });
     this.canvas.world.append(this.layer);
     this.stage.addEventListener('emptyclick', () => { if (this.cur.tool === 'select') this.select(null); });
@@ -154,12 +162,25 @@ export default class Room extends Feature {
     const room = this.room;
     if (!c || !room) return;
     if (this.titleEl !== document.activeElement) this.titleEl.value = room.title;
+    this.tint(room);
     this.undoBtn.disabled = !this.m.canUndo(room.id);
     this.redoBtn.disabled = !this.m.canRedo(room.id);
     this.drawLeft(room);
     this.layout();
     // Typing in the panel comes as quiet changes: the panel keeps its focus and isn't redrawn.
     if (!(quiet && this.panel.contains(document.activeElement))) this.drawPanel();
+  }
+
+  // The song's colour (room.color, set on its pane or in the panel) tints the whole room: the
+  // accent, the canvas wash and the force fields.
+  tint(room) {
+    const st = this.node.style;
+    if (room.color) {
+      st.setProperty('--tint', room.color);
+      st.setProperty('--accent', room.color);
+      st.setProperty('--accent-soft', `color-mix(in srgb, ${room.color} 16%, transparent)`);
+    } else for (const k of ['--tint', '--accent', '--accent-soft']) st.removeProperty(k);
+    this.node.classList.toggle('tinted', !!room.color);
   }
 
   drawLeft(room) {
@@ -255,6 +276,36 @@ export default class Room extends Feature {
     }
     if (c.pinDrag) paths.push(c.pinDrag);
     this.lines.replaceChildren(...paths);
+    this.drawFields(items, ruler);
+  }
+
+  // The misty fields: one per item, centred on it, as large as the item and a little more, as
+  // strong as its fate (in the song strongest, in the bin barely there), in its kind's colour.
+  drawFields(items, ruler) {
+    const c = this.cur;
+    const fates = this.m.fates(c.id);
+    const STRENGTH = { song: 1, feeding: 0.7, loose: 0.5, bin: 0.12 };
+    const keep = new Set();
+    c.fields ||= new Map();
+    for (const item of items) {
+      const part = c.parts.get(item.id);
+      if (!part) continue;
+      let origin; let angle; let w; let h;
+      if (item.kind === 'memo') { const f = G.stripFrame(ruler, item); origin = f.origin; angle = f.angle; w = f.width; h = f.height; }
+      else if (item.kind === 'picture') { origin = { x: item.x, y: item.y }; angle = item.angle || 0; w = part.el.offsetWidth; h = part.el.offsetHeight; }
+      else { origin = part.pos; angle = part.pos.angle; w = part.el.offsetWidth; h = part.el.offsetHeight; }
+      if (!origin || !w) continue;
+      const mid = G.onLine(origin, angle, w / 2, h / 2);
+      const r = Math.max(w, h) * 0.75 + 90;
+      let node = c.fields.get(item.id);
+      if (!node) { node = el('i', { class: `rp-field k-${item.kind}` }); c.fields.set(item.id, node); this.fieldLayer.append(node); }
+      node.style.transform = `translate(${mid.x - r}px, ${mid.y - r}px)`;
+      node.style.width = node.style.height = `${r * 2}px`;
+      node.style.setProperty('--fs', STRENGTH[fates.get(item.id)?.fate || 'loose']);
+      if (item.color) node.style.setProperty('--kc', item.color); else node.style.removeProperty('--kc');
+      keep.add(item.id);
+    }
+    for (const [id, node] of c.fields) if (!keep.has(id)) { node.remove(); c.fields.delete(id); }
   }
 
   drawPanel() {
@@ -292,6 +343,7 @@ export default class Room extends Feature {
       if (item.kind === 'memo') {
         const mine = s.mode === 'rec' && s.itemId === item.id;
         part.playing(mine && s.playing);
+        c.fields?.get(item.id)?.classList.toggle('lit', (mine && s.playing) || (songMode && s.playing && item.at != null && s.t >= item.at && s.t <= item.at + (item.seconds || 0)));
         part.playhead(mine ? s.t : songMode && item.at != null ? s.t - item.at : null, item.seconds);
       } else if (part.glow) {
         const h = hung.find((x) => x.i.id === item.id);
@@ -299,6 +351,7 @@ export default class Room extends Feature {
         if (h && songMode && h.t != null && s.playing) on = isNow(h.t, hung.filter((x) => x.t != null).map((x) => x.t), nowT);
         if (h && s.mode === 'rec' && s.itemId === h.to && s.playing) on = isNow(h.rt, hung.filter((x) => x.to === h.to).map((x) => x.rt), s.t);
         part.glow(on);
+        c.fields?.get(item.id)?.classList.toggle('lit', on);
       }
     }
   }

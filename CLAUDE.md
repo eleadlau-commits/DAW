@@ -23,7 +23,7 @@ lose a box: deleting what it hangs on re-hangs it or frees it in place · every 
 | `seed-to-song` | The first, general method (as data) and the sample song | material | adds to `methods` |
 | `recorder` | Voice memos from the microphone | | service `recorder` |
 | `room` | A song's workspace: canvas, time scale, strips, boxes, pins, rotate tool, panel, comments | material (player, recorder, seed-to-song) | service `room`; slot `room.tools` |
-| `home` | The glass cylinder of songs, Unsorted first, quick capture | material (room, player, recorder) | adds to `views` |
+| `home` | The songs as glass panes (skins: Glass cylinder, Close panes), Unsorted first, quick capture | material (room, player, recorder) | adds to `views` |
 | `roomfile` | Save a room as a `.briktion` file (format 2) and open one (1 or 2) | material (room) | adds to `room.tools`, `header.buttons` |
 | `sync` | Firebase sign-in and Firestore sync of shared songs (items, links, comments, every file) | material (room) | adds to `account`, `room.tools`, `settings` |
 

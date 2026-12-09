@@ -4,11 +4,12 @@
 // for its length on a log scale whose head plays the latest draft. Unsorted comes first, for ideas
 // with no song yet; a last pane starts a new song.
 //
-// Saved data: 'front' → the id of the pane last in front.
+// Saved data: 'front' → the id of the pane last in front; 'skin' → the look; 'density' → how close
+// the panes stand in Close panes (0 to 1).
 
 import { Feature, ui, time } from 'folio';
 import { arc, logShare, front, clarity, within } from './cylinder.js';
-import { logo } from './logo.js';
+import { wordmark } from './logo.js';
 
 const { el } = ui;
 const W = 210; // pane width
@@ -21,12 +22,23 @@ const ICON = {
   left: '<path d="M15 18l-6-6 6-6"/>',
   right: '<path d="M9 18l6-6-6-6"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  cyl: '<ellipse cx="12" cy="6" rx="8" ry="2.5"/><path d="M4 6v12c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5V6"/><path d="M9 8.3v12M15 8.3v12"/>',
+  panes: '<path d="M4 4l5 2v14l-5-2zM10 3l5 2v15l-5-2zM16 4l4 1.5v14L16 18z"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
   mic: '<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   note: '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4"/>',
   inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>',
   account: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
 };
+// Skins: the same Home and rooms, dressed differently. Saved as 'skin'; the room reads
+// html[data-skin] for its own look.
+const SKINS = {
+  cylinder: { name: 'Glass cylinder', about: 'Panes standing round a turning cylinder, soft light behind them.' },
+  panes: { name: 'Close panes', about: 'Close up, like flicking through glass records in a crate: hover to lift one, click to pull it out.' },
+};
+// Close panes: every pane in the crate is turned this far from facing you, all the same way.
+const CRATE_ANGLE = 54;
+const densityName = (v) => (v < 0.25 ? 'Airy' : v < 0.6 ? 'Even' : v < 0.85 ? 'Close' : 'Packed');
 const icon = (name) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = ICON[name] || ''; return s; };
 
 export default class Home extends Feature {
@@ -35,6 +47,9 @@ export default class Home extends Feature {
     this.player = this.use('player');
     this.query = '';
     this.pos = 0;
+    this.skin = SKINS[this.storage.get('skin', 'panes')] ? this.storage.get('skin', 'panes') : 'panes';
+    document.documentElement.dataset.skin = this.skin;
+    this.add('settings', { id: 'skin', title: 'Look', order: 5, render: () => this.skinSettings() });
     this.add('views', {
       id: 'home', label: 'Songs', icon: 'home', order: 10, start: true, hideTitle: true,
       mount: (container) => this.mount(container),
@@ -57,8 +72,10 @@ export default class Home extends Feature {
     this.root = el('div', { class: 'hm' },
       el('div', { class: 'hm-aura', 'aria-hidden': 'true' }, el('i'), el('i'), el('i')),
       el('header', { class: 'hm-top' },
-        el('div', { class: 'hm-brand' }, logo(40), el('div', {}, el('b', {}, 'Ripple'), el('span', {}, 'flowstate'))),
+        el('div', { class: 'hm-brand' }, wordmark({ size: 34 })),
         el('label', { class: 'hm-find' }, icon('search'), this.search),
+        this.skinPick = el('div', { class: 'hm-skins', role: 'group', 'aria-label': 'Look' },
+          ...Object.entries(SKINS).map(([k, v]) => el('button', { type: 'button', class: 'hm-skin', 'data-skin': k, title: v.name, 'aria-label': v.name, onclick: () => this.setSkin(k) }, icon(k === 'cylinder' ? 'cyl' : 'panes')))),
         el('div', { class: 'hm-acts' },
           el('button', { type: 'button', class: 'hm-new', onclick: () => this.create() }, icon('plus'), el('span', {}, 'New song')),
           el('button', { type: 'button', class: 'hm-ib', title: 'Account', 'aria-label': 'Account', onclick: () => this.app.shell.openAccount?.() }, icon('account')),
@@ -66,6 +83,7 @@ export default class Home extends Feature {
       el('div', { class: 'hm-stage' }, nav(-1, 'Previous song'), this.scene, nav(1, 'Next song')),
       this.info, this.dots);
     container.append(this.root);
+    this.markSkin();
     this.wire();
     new ResizeObserver(() => this.turn()).observe(this.scene);
   }
@@ -83,6 +101,8 @@ export default class Home extends Feature {
 
   draw() {
     if (!this.cyl || this.dragging) return;
+    const pulledId = this.pulled != null ? this.panes?.[this.pulled]?.room?.id : null;
+    this.pulled = null;
     const was = this.panes?.[front(this.pos, this.panes.length)];
     const wasId = was?.room?.id || was?.type;
     this.panes = this.list();
@@ -96,6 +116,9 @@ export default class Home extends Feature {
     if (!this.query && !this.m.rooms().length) this.pos = this.panes.length - 1; // nothing yet: face "New song"
     this.dots.replaceChildren(...this.panes.map((p, i) => el('button', { type: 'button', role: 'tab', class: `hm-dot t-${p.type}`, 'aria-label': p.room ? (p.type === 'unsorted' ? 'Unsorted' : p.room.title) : 'New song', onclick: () => this.go(i) })));
     if (!this.panes.length) this.cyl.replaceChildren(el('p', { class: 'hm-none' }, `No song matches "${this.query}".`));
+    this.addGhosts();
+    // A pane that was pulled out stays out when its song changes (a new colour, say).
+    if (pulledId) { const k = this.panes.findIndex((p) => p.room?.id === pulledId); if (k >= 0) this.pulled = k; }
     this.turn(true);
   }
 
@@ -136,20 +159,35 @@ export default class Home extends Feature {
     const play = el('button', { type: 'button', class: 'hm-head', 'aria-label': f ? `Play the draft of ${room.title}` : 'No draft yet', title: f ? `Play the draft: ${f.name}` : 'No draft yet: add a finished track in the song', disabled: !f,
       onclick: (e) => { e.stopPropagation(); this.playDraft(room); } }, icon('play'));
     play.addEventListener('pointerdown', (e) => e.stopPropagation());
+    // The pin on the pane's side: its height is the song's length (log scale); its head plays the
+    // latest draft. A song that is still only a plan has a bare line, no head.
     const share = logShare(len);
-    const bar = unsorted ? null : el('div', { class: 'hm-len', title: len ? `${mmss(len)} long` : 'No length yet' },
-      el('div', { class: 'hm-rail' }, el('div', { class: 'hm-fill', style: `width:${Math.max(4, share * 100)}%` }, play)),
-      el('small', {}, len ? mmss(len) : '—'));
-    const node = el('div', { class: `hm-pane t-${p.type}${f ? ' has-draft' : ''}`, 'data-i': i, 'data-room': room.id },
+    const pin = unsorted ? null : el('div', { class: `hm-pin${f ? ' has-head' : ''}`, title: len ? `${mmss(len)} long` : 'No length yet' },
+      el('div', { class: 'hm-stem', style: `height:${Math.round(12 + share * 76)}%` }, f ? play : null),
+      el('small', {}, len ? mmss(len) : ''));
+    // The room's own canvas, in miniature, held on its pane (drawn by the room feature).
+    const mini = this.use('room')?.miniature?.(room.id) || null;
+    // The song's colour: tints its pane here and its whole room. Picked on a pulled-out pane.
+    const tints = unsorted ? null : el('div', { class: 'hm-tints', role: 'group', 'aria-label': 'Colour' },
+      [null, ...(this.m.ROOM_TINTS || [])].map((c) => {
+        const b = el('button', { type: 'button', class: `hm-tint${(room.color || null) === c ? ' on' : ''}${c ? '' : ' none'}`, style: c ? `--c:${c}` : null,
+          title: c ? 'Tint this song' : 'Clear glass', 'aria-label': c ? `Tint ${c}` : 'No tint',
+          onclick: (e) => { e.stopPropagation(); this.m.updateRoom(room.id, { color: c }); } });
+        b.addEventListener('pointerdown', (e) => e.stopPropagation());
+        return b;
+      }));
+    const node = el('div', { class: `hm-pane t-${p.type}${f ? ' has-draft' : ''}${room.color ? ' tinted' : ''}${mini ? ' has-mini' : ''}`, 'data-i': i, 'data-room': room.id, style: room.color ? `--tint:${room.color}` : null },
       el('div', { class: 'hm-glass' },
+        mini ? el('div', { class: 'hm-mini' }, mini) : null,
         img,
         el('h2', { class: 'hm-name' }, unsorted ? 'Unsorted' : room.title),
         el('div', { class: 'hm-side' },
           el('div', { class: 'hm-tags' }, unsorted ? el('span', { class: 'hm-badge' }, icon('inbox')) : tags),
           glimpse,
           unsorted ? null : el('div', { class: 'hm-counts' }, ...Object.entries(counts).filter(([, n]) => n).map(([k, n]) => el('span', { class: `k-${k}` }, el('i'), String(n)))),
-          bar)));
-    node.play = play;
+          tints),
+        pin));
+    node.play = f ? play : null;
     return node;
   }
 
@@ -158,6 +196,7 @@ export default class Home extends Feature {
   // Lays the panes round the cylinder for the turn position `pos`.
   turn(instant = false) {
     if (!this.cyl || !this.panes) return;
+    if (this.skin === 'panes') return this.turnPanes(instant);
     const n = this.panes.length;
     const { step, radius } = arc(n, { width: W, gap: GAP });
     this.cyl.classList.toggle('instant', instant || !!this.dragging);
@@ -173,6 +212,104 @@ export default class Home extends Feature {
     });
     [...this.dots.children].forEach((d, i) => d.classList.toggle('on', i === f));
     this.drawInfo(this.panes[f]);
+  }
+
+  // Close panes: an archive of glass records seen from close up. Every pane is turned by the same
+  // angle, parallel to the next, like records in a crate seen from the corner: none of them points
+  // at the centre. Hovering lifts a pane a little out of the crate; clicking pulls it out along its
+  // own plane, still at that angle, and only then shows what is on it. Clicking it again opens it.
+  // Density (Settings → Look) sets how close the panes stand.
+  turnPanes(instant) {
+    const n = this.panes.length;
+    const W = this.scene.clientWidth || 1000;
+    const PW = this.parts?.[0]?.offsetWidth || 400;
+    const gap = this.paneGap(PW);
+    this.cyl.classList.toggle('instant', instant || !!this.dragging);
+    this.cyl.style.transform = 'none';
+    this.cyl.style.setProperty('--hover-out', `${Math.round(PW * 0.1)}px`);
+    this.cyl.style.setProperty('--pull-out', `${Math.round(PW * 0.5)}px`);
+    // A pulled pane also comes straight toward you, in front of the whole crate (scaled back so it
+    // still fits the window).
+    this.cyl.style.setProperty('--pull-lift', `${Math.round(PW * 0.9)}px`);
+    const f = front(this.pos, n);
+    if (this.pulled != null && this.pulled >= n) this.pulled = null;
+    // The pulled pane comes out toward you and to the right; start the row a little left so it
+    // ends up in the middle of the window.
+    const shiftX = -PW * 0.5 * Math.cos((CRATE_ANGLE * Math.PI) / 180) * (this.pulled != null ? 1 : 0.4);
+    const place = (node, d) => {
+      const x = d * gap + shiftX;
+      node.style.transform = `translateX(${x.toFixed(1)}px) translateZ(var(--lift, 0px)) scale(var(--ps, 1)) rotateY(${-CRATE_ANGLE}deg) translateX(var(--out, 0px))`;
+      return x;
+    };
+    this.parts?.forEach((node, i) => {
+      const x = place(node, i - this.pos);
+      const pulled = i === this.pulled;
+      node.style.setProperty('--clear', clarity((i - this.pos) * 0.12).toFixed(3));
+      node.classList.toggle('front', pulled);
+      node.classList.toggle('pulled', pulled);
+      node.style.pointerEvents = Math.abs(x) > W / 2 + PW ? 'none' : '';
+      node.setAttribute('aria-hidden', String(!pulled && i !== f));
+    });
+    for (const g of this.ghosts || []) {
+      place(g.node, g.i - this.pos);
+      g.node.style.opacity = String(Math.max(0, 0.55 - Math.abs(g.i < 0 ? g.i : g.i - (n - 1)) * 0.035));
+    }
+    [...this.dots.children].forEach((d, i) => d.classList.toggle('on', i === f));
+    this.drawInfo(this.panes[this.pulled ?? f]);
+  }
+
+  // Space between panes in the crate, from the density setting (0 = airy, 1 = tightly packed).
+  paneGap(PW) {
+    const d = Math.max(0, Math.min(1, Number(this.storage.get('density', 0.5))));
+    return Math.max(10, PW * (0.42 - 0.35 * d));
+  }
+
+  pull(i) {
+    if (this.skin !== 'panes') return;
+    this.pulled = i;
+    if (i != null) this.go(i); else this.turn();
+  }
+
+  // Empty sleeves past both ends of the crate (Close panes only).
+  addGhosts() {
+    this.ghosts = [];
+    if (this.skin !== 'panes' || !this.panes?.length) return;
+    const n = this.panes.length;
+    for (let k = 1; k <= 16; k++) {
+      for (const i of [-k, n - 1 + k]) {
+        const node = el('div', { class: 'hm-pane hm-ghost', 'aria-hidden': 'true' }, el('div', { class: 'hm-glass' }));
+        this.ghosts.push({ node, i });
+        this.cyl.append(node);
+      }
+    }
+  }
+
+  // How far a drag moves the turn by one pane.
+  unit() { return this.skin === 'panes' ? this.paneGap(this.parts?.[0]?.offsetWidth || 400) : W * 0.9; }
+
+  setSkin(k) {
+    if (!SKINS[k] || k === this.skin) return;
+    this.skin = k;
+    this.storage.set('skin', k);
+    document.documentElement.dataset.skin = k;
+    this.markSkin();
+    this.draw();
+  }
+
+  markSkin() {
+    for (const b of this.skinPick?.children || []) b.classList.toggle('on', b.dataset.skin === this.skin);
+  }
+
+  skinSettings() {
+    const dens = Number(this.storage.get('density', 0.5));
+    const out = el('output', { class: 'hm-dens-v' }, densityName(dens));
+    return el('div', { class: 'hm-skinset' }, Object.entries(SKINS).map(([k, v]) => el('label', { class: 'hm-skinrow' },
+      el('input', { type: 'radio', name: 'ripple-skin', value: k, checked: k === this.skin, onchange: () => this.setSkin(k) }),
+      el('span', {}, el('b', {}, v.name), el('small', {}, v.about)))),
+      el('label', { class: 'hm-dens' }, el('span', {}, el('b', {}, 'Pane density'), el('small', {}, 'How close the panes stand in Close panes.')),
+        el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: dens, 'aria-label': 'Pane density',
+          oninput: (e) => { const v = Number(e.target.value); this.storage.set('density', v); out.textContent = densityName(v); if (this.skin === 'panes') this.turn(true); } }),
+        out));
   }
 
   go(i, remember = true) {
@@ -205,18 +342,25 @@ export default class Home extends Feature {
       const mv = (ev) => {
         const dx = ev.clientX - start.x;
         if (!moved && Math.abs(dx) < 6) return;
-        moved = true; this.dragging = true;
+        moved = true; this.dragging = true; if (this.pulled != null) { this.pulled = null; }
         const now = performance.now();
         v = (ev.clientX - last.x) / Math.max(1, now - last.t);
         last = { x: ev.clientX, t: now };
-        this.pos = within(start.pos - dx / (W * 0.9), this.panes.length, 0.6);
+        this.pos = within(start.pos - dx / this.unit(), this.panes.length, 0.6);
         this.turn(true);
       };
       const up = (ev) => {
         sc.removeEventListener('pointermove', mv); sc.removeEventListener('pointerup', up); sc.removeEventListener('pointercancel', up);
         this.dragging = false;
-        if (moved) { this.go(this.pos - v * 3.2); return; }
-        if (!pane || ev.type !== 'pointerup') return;
+        if (moved) { this.go(this.pos - v * (this.skin === 'panes' ? 4.5 : 3.2)); return; }
+        if (ev.type !== 'pointerup') return;
+        if (this.skin === 'panes') {
+          if (!pane || pane.classList.contains('hm-ghost')) { if (this.pulled != null) this.pull(null); return; }
+          const i = Number(pane.dataset.i);
+          if (i === this.pulled) this.openPane(i); else this.pull(i);
+          return;
+        }
+        if (!pane) return;
         const i = Number(pane.dataset.i);
         if (i === front(this.pos, this.panes.length)) this.openPane(i); else this.go(i);
       };
@@ -225,7 +369,7 @@ export default class Home extends Feature {
     sc.addEventListener('wheel', (e) => {
       e.preventDefault();
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      this.pos = within(this.pos + d / 260, this.panes.length, 0.4);
+      this.pos = within(this.pos + d / (this.skin === 'panes' ? Math.max(40, this.unit() * 1.2) : 260), this.panes.length, 0.4);
       this.dragging = true; this.turn(true); this.dragging = false;
       clearTimeout(this.wheelT);
       this.wheelT = setTimeout(() => this.go(this.pos), 140);
@@ -233,11 +377,14 @@ export default class Home extends Feature {
   }
 
   key(e) {
-    if (!this.root?.isConnected || this.root.offsetParent === null || this.use('room')?.current || document.querySelector('dialog[open]')) return;
+    if (!this.root?.isConnected || !this.root.getClientRects().length || this.use('room')?.current || document.querySelector('dialog[open]')) return;
     if (e.target.matches?.('input, textarea, select')) { if (e.key === 'Escape') e.target.blur(); return; }
     const f = front(this.pos, this.panes?.length || 0);
-    if (e.key === 'ArrowRight') this.go(f + 1);
-    else if (e.key === 'ArrowLeft') this.go(f - 1);
+    const panes = this.skin === 'panes';
+    if (panes && e.key === 'Escape' && this.pulled != null) this.pull(null);
+    else if (panes && e.key === 'Enter') { if (this.pulled === f) this.openPane(f); else this.pull(f); }
+    else if (e.key === 'ArrowRight') panes && this.pulled != null ? this.pull(f + 1) : this.go(f + 1);
+    else if (e.key === 'ArrowLeft') panes && this.pulled != null ? this.pull(f - 1) : this.go(f - 1);
     else if (e.key === 'Home') this.go(0);
     else if (e.key === 'End') this.go(this.panes.length - 1);
     else if (e.key === 'Enter') this.openPane(f);

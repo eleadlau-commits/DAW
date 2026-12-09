@@ -28,6 +28,14 @@ One song's workspace, full screen (`app.shell.showScreen('room', …)`, `#song-<
   delete; the song's title, tags, length, sections, finished track and method. Then **comments in
   layers** ("passes"): on the whole thing, a moment of a recording (at its playhead), selected words
   of a version, a section or the song; show, hide or delete a pass at any time.
+- **Force fields**: every item casts a misty glow on the canvas behind it, in its kind's colour, as
+  strong as its fate (in the song strongest, binned barely there), brightening while it plays.
 - Keys: Space play/pause, V/H/R, P panel, Delete, Ctrl/⌘+Z and Shift+Ctrl/⌘+Z, Esc, + − 0.
 
 Rules with tests: `geometry.js` (ruler and strip frames, anchors, drops, snapping).
+
+## Song colour and miniature
+
+`room.color` (set on Home or in the Song panel) tints the room: `--tint`, the accent, the canvas
+wash and the force fields. The `room` service also offers `miniature(id)`: an SVG of the room's
+canvas (time scale, sections, strips, boxes, pictures) for its pane on Home; see miniature.js.
