@@ -1,16 +1,26 @@
 // Room: one song's workspace, full screen. An endless canvas holding the song's time scale (the
 // ruler, at any angle, with its sections), recording strips (on the ruler in lanes, or free),
 // lyric and text boxes (hung on a moment of the ruler or of a recording, or free) and pictures.
-// A collapsible panel edits whatever is selected and holds its comments in layers.
+// Laid out like a desktop editor: a tool rail, an options bar, and docked panels, one per job:
+// Properties (what it is), Transform (where it sits, how it is turned), Appearance (how it looks),
+// Objects (everything in the room); and a Comments dock of its own (comment layers, comments).
+// Comments are objects on the canvas too (notes.js), anchored to anything or floating.
 //
 // Offers `room`: open(roomId), close(). Defines `room.tools` ({ id, label, icon, order, onClick(roomId) }).
-// Saved data: 'view' → { [roomId]: { x, y, z } } (where each room was last looked at), 'panel' (open or not).
+// Saved data: 'view' → { [roomId]: { x, y, z } } (where each room was last looked at), 'panel' (docks
+// shown or not), 'folded' (folded property groups), 'docks' (which panels are shut, folded, iconic),
+// 'commentLook' ('pins' or 'cards').
 
 import { Feature, ui } from 'folio';
 import { Canvas, drag } from './canvas.js';
 import * as G from './geometry.js';
 import { makeRuler, makeStrip, makeBox, makePicture, mmss } from './objects.js';
-import { renderPanel } from './panel.js';
+import { propertiesPanel, objectsPanel, setFolds } from './panel.js';
+import { transformPanel } from './transform.js';
+import { appearancePanel, stripLook } from './appearance.js';
+import { commentLayersPanel, commentsListPanel, anchorLabel } from './comments.js';
+import { drawNotes, placeComment, commentHere } from './notes.js';
+import { Docks } from './dock.js';
 import { RotateTool } from './rotate.js';
 import { icon } from './icons.js';
 import { shrink, audioDuration } from './files.js';
@@ -26,7 +36,8 @@ export default class Room extends Feature {
     this.views = this.storage.get('view', {});
     this.panelOpen = this.storage.get('panel', true);
     this.folded = new Set(this.storage.get('folded', []));
-    this.panelTab = 'props';
+    this.commentFilter = 'all';
+    this.commentLook = this.storage.get('commentLook', 'pins');
     this.defineSlot('room.tools', 'A button in an open room\'s top bar: { id, label, icon, order, onClick(roomId) }.');
     const self = this;
     this.provide('room', {
@@ -58,6 +69,7 @@ export default class Room extends Feature {
     this.phone = matchMedia('(max-width: 680px)').matches;
     if (this.phone) this.panelOpen = false;
     this.build(room);
+    this.tools.select.classList.add('on');
     this.app.shell.showScreen('room', this.node);
     if (location.hash !== `#song-${roomId}`) history.pushState(null, '', `#song-${roomId}`);
     requestAnimationFrame(() => {
@@ -98,6 +110,7 @@ export default class Room extends Feature {
       select: b('select', 'Select and move (V)', () => this.setTool('select')),
       hand: b('hand', 'Pan the canvas (H, or hold Space)', () => this.setTool('hand')),
       rotate: b('rotate', 'Rotate tool (R): turn the time scale or what is selected to any angle', () => this.setTool('rotate')),
+      comment: b('comment', 'Comment tool (C): click anything to comment on it, or empty canvas for a floating comment', () => this.setTool('comment')),
     };
     this.undoBtn = b('undo', 'Undo (Ctrl+Z)', () => this.m.undo(id));
     this.redoBtn = b('redo', 'Redo (Ctrl+Shift+Z)', () => this.m.redo(id));
@@ -124,7 +137,7 @@ export default class Room extends Feature {
       el('div', { class: 'rp-group rp-name' }, this.titleEl),
       this.options,
       el('div', { class: 'rp-group rp-hist' }, this.undoBtn, this.redoBtn, b('minus', 'Zoom out (−)', () => this.canvas.zoomBy(1 / 1.25)), this.zoomEl, b('plus', 'Zoom in (+)', () => this.canvas.zoomBy(1.25))),
-      el('div', { class: 'rp-group rp-more' }, ...extra, b('panel', 'Show or hide the panel (P)', () => this.togglePanel(), 'rp-ptoggle')));
+      el('div', { class: 'rp-group rp-more' }, ...extra, this.windowButton(), b('panel', 'Show or hide the panels (P)', () => this.togglePanel(), 'rp-ptoggle')));
 
     this.stage = el('div', { class: 'rp-stage', 'data-own-swipe': '' });
     this.lines = document.createElementNS(NS, 'svg');
@@ -137,13 +150,33 @@ export default class Room extends Feature {
     this.fieldLayer = el('div', { class: 'rp-fields', 'aria-hidden': 'true' });
     this.canvas.world.append(this.fieldLayer, this.lines);
     this.layer = el('div', { class: 'rp-objects' });
-    this.canvas.world.append(this.layer);
+    this.noteLayer = el('div', { class: 'rp-notes' });
+    this.canvas.world.append(this.layer, this.noteLayer);
+    // The Comment tool takes the click before anything under it does.
+    this.stage.addEventListener('pointerdown', (e) => {
+      if (this.cur?.tool !== 'comment' || e.button !== 0 || e.target.closest('.rp-cm, .rt-bar, .rp-fab')) return;
+      e.stopPropagation(); e.preventDefault();
+      placeComment(this, e);
+    }, true);
     this.stage.addEventListener('emptyclick', () => { if (this.cur.tool === 'select') this.select(null); });
     this.stage.addEventListener('dragover', (e) => e.preventDefault());
     this.stage.addEventListener('drop', (e) => this.dropFiles(e));
 
-    this.panel = el('aside', { class: 'rp-panel', 'aria-label': 'Inspector' });
-    this.fab = el('button', { type: 'button', class: 'rp-fab', 'aria-label': 'Show the panel', onclick: () => this.togglePanel() }, icon('panel'));
+    this.docks = new Docks({
+      docks: [
+        { id: 'comments', label: 'Comments', panels: [{ id: 'clayers', title: 'Comment layers', icon: 'layers' }, { id: 'comments', title: 'Comments', icon: 'comment' }] },
+        { id: 'inspect', label: 'Inspector', panels: [
+          { id: 'props', title: 'Properties', icon: 'gear' }, { id: 'transform', title: 'Transform', icon: 'move' },
+          { id: 'look', title: 'Appearance', icon: 'tint' }, { id: 'objects', title: 'Objects', icon: 'stack' }] },
+      ],
+      render: (id) => this.renderDockPanel(id),
+      state: this.storage.get('docks', {}),
+      save: (st) => this.storage.set('docks', st),
+    });
+    this.panel = this.docks.node;
+    this.panel.classList.add('rp-panel');
+    this.panel.setAttribute('aria-label', 'Panels');
+    this.fab = el('button', { type: 'button', class: 'rp-fab', 'aria-label': 'Show the panels', onclick: () => this.togglePanel() }, icon('panel'));
     this.stage.append(this.fab);
     this.node = el('div', { class: `rp-room${this.panelOpen ? '' : ' no-panel'}` }, this.left, el('div', { class: 'rp-main' }, this.top, this.stage), this.panel);
     this.rotate = new RotateTool(this);
@@ -177,7 +210,7 @@ export default class Room extends Feature {
     this.drawLeft(room);
     this.layout();
     // Typing in the panel comes as quiet changes: the panel keeps its focus and isn't redrawn.
-    if (!(quiet && this.panel.contains(document.activeElement))) this.drawPanel();
+    if (!(quiet && this.panel.contains(document.activeElement))) this.drawPanels();
   }
 
   // The song's colour (room.color, set on its pane or in the panel) tints the whole room: the
@@ -214,6 +247,9 @@ export default class Room extends Feature {
       angle = this.cur.parts.get(it.id)?.pos?.angle ?? it.angle ?? 0;
       acts.push(b('rotate', 'Rotate (R)', () => this.setTool('rotate')));
       if (angle) acts.push(b('fit', 'Level', () => this.m.updateItem(it.id, { angle: 0 })));
+      acts.push(b('trash', 'Delete (Del)', () => this.removeSelected()));
+    } else if (sel?.type === 'comment') {
+      kind = 'Comment';
       acts.push(b('trash', 'Delete (Del)', () => this.removeSelected()));
     } else if (sel?.type === 'marker') {
       kind = 'Section';
@@ -263,7 +299,7 @@ export default class Room extends Feature {
       const cms = onTarget.get(item.id) || [];
       if (item.kind === 'memo') {
         if (!part) { part = makeStrip(this.player || { peaks: async () => null }); this.wireStrip(part, item.id); c.parts.set(item.id, part); this.layer.append(part.el); }
-        part.update({ item, frame: G.stripFrame(ruler, item), selected, fate, comments: cms, hiddenLayers: hidden });
+        part.update({ item, frame: G.stripFrame(ruler, item), selected, fate, comments: cms, hiddenLayers: hidden, look: stripLook(room, item) });
       } else if (item.kind === 'picture') {
         if (!part) { part = makePicture(this.m); this.wirePicture(part, item.id); c.parts.set(item.id, part); this.layer.append(part.el); }
         part.update({ item, selected, fate, comments: cms, hiddenLayers: hidden });
@@ -274,7 +310,7 @@ export default class Room extends Feature {
         part.pos = pos;
       }
     }
-    for (const [id, part] of c.parts) if (!keep.has(id)) { part.el.remove(); c.parts.delete(id); }
+    for (const [id, part] of c.parts) { if (!keep.has(id)) { part.el.remove(); c.parts.delete(id); } else if (id !== 'ruler') part.el.dataset.id = id; }
     requestAnimationFrame(() => this.drawLines(items, ruler, byId));
     this.rotate?.position();
     this.tick(this.player?.state);
@@ -309,6 +345,7 @@ export default class Room extends Feature {
       part.pin.style.bottom = below ? 'auto' : '';
     }
     if (c.pinDrag) paths.push(c.pinDrag);
+    paths.push(...drawNotes(this, ruler, byId));
     this.lines.replaceChildren(...paths);
     this.drawFields(items, ruler);
   }
@@ -344,9 +381,59 @@ export default class Room extends Feature {
 
   saveFolded() { this.storage.set('folded', [...this.folded]); }
 
-  drawPanel() {
+  drawPanel() { this.drawPanels(); }
+
+  // Redraws the docked panels (or only those named).
+  drawPanels(only = null) {
     if (!this.cur) return;
-    renderPanel(this, this.panel);
+    setFolds(this, () => this.drawPanels());
+    this.panelHint = () => this.docks.draw(['comments']);
+    this.docks.draw(only);
+  }
+
+  renderDockPanel(id) {
+    const fn = { props: propertiesPanel, transform: transformPanel, look: appearancePanel, objects: objectsPanel, clayers: commentLayersPanel, comments: commentsListPanel }[id];
+    return fn ? fn(this) : null;
+  }
+
+  // The Window menu, as in an editor: show or hide each panel, or reset them.
+  windowButton() {
+    const btn = el('button', { type: 'button', class: 'rp-tb rp-window', title: 'Window: show or hide panels', 'aria-label': 'Window menu', 'aria-haspopup': 'menu' }, icon('window'));
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (this.winMenu) { this.winMenu.remove(); this.winMenu = null; return; }
+      const close = () => { this.winMenu?.remove(); this.winMenu = null; document.removeEventListener('pointerdown', away, true); };
+      const away = (ev) => { if (!this.winMenu?.contains(ev.target) && ev.target !== btn) close(); };
+      this.winMenu = this.docks.windowMenu(close);
+      const r = btn.getBoundingClientRect();
+      this.winMenu.style.top = `${r.bottom + 6}px`; this.winMenu.style.right = `${Math.max(8, innerWidth - r.right)}px`;
+      this.node.append(this.winMenu);
+      document.addEventListener('pointerdown', away, true);
+      if (!this.panelOpen) this.togglePanel();
+    });
+    return btn;
+  }
+
+  setCommentLook(v) { this.commentLook = v; this.storage.set('commentLook', v); this.layout(); this.drawPanels(['clayers']); }
+
+  anchorLabel(c) { return anchorLabel(this, c); }
+  commentHere() { return commentHere(this); }
+
+  // Brings an item, or a comment, into view.
+  reveal(id) {
+    const part = this.cur?.parts.get(id);
+    if (part) this.centreOn(part.el);
+  }
+  revealComment(id) {
+    requestAnimationFrame(() => { const part = this.cur?.notes?.get(id); if (part) this.centreOn(part.el); });
+  }
+  centreOn(node) {
+    const r = node.getBoundingClientRect();
+    const s = this.stage.getBoundingClientRect();
+    if (r.left > s.left + 40 && r.right < s.right - 40 && r.top > s.top + 40 && r.bottom < s.bottom - 40) return;
+    this.canvas.x += (s.left + s.width / 2) - (r.left + r.width / 2);
+    this.canvas.y += (s.top + s.height / 2) - (r.top + r.height / 2);
+    this.canvas.apply();
   }
 
   // ---- Playback ----
@@ -400,7 +487,7 @@ export default class Room extends Feature {
     if (sel?.type !== 'item' || sel.id !== this.cur.wordSel?.id) this.cur.wordSel = null;
     this.rotate?.follow(sel);
     this.layout();
-    this.drawPanel();
+    this.drawPanels();
     this.drawOptions();
   }
 
@@ -409,6 +496,7 @@ export default class Room extends Feature {
     this.cur.tool = tool;
     for (const [k, b] of Object.entries(this.tools)) b.classList.toggle('on', k === tool);
     this.stage.classList.toggle('tool-hand', tool === 'hand');
+    this.stage.classList.toggle('tool-comment', tool === 'comment');
     if (tool === 'rotate') this.rotate.openFor(this.cur.sel?.type === 'item' ? this.cur.sel.id : 'ruler');
     else this.rotate.close();
   }
@@ -456,6 +544,7 @@ export default class Room extends Feature {
     if (k === 'v') this.setTool('select');
     else if (k === 'h') this.setTool('hand');
     else if (k === 'r') this.setTool(this.cur.tool === 'rotate' ? 'select' : 'rotate');
+    else if (k === 'c' && !mod) this.setTool(this.cur.tool === 'comment' ? 'select' : 'comment');
     else if (k === 'p') this.togglePanel();
     else if (k === '0') this.fit();
     else if (k === '+' || k === '=') this.canvas.zoomBy(1.25);
@@ -477,6 +566,7 @@ export default class Room extends Feature {
       this.m.removeItem(s.id, places);
       this.toast(`${this.m.KINDS[item?.kind]?.label || 'Item'} deleted. Ctrl+Z brings it back.`);
     } else if (s.type === 'marker') this.m.removeMarker(this.cur.id, s.id);
+    else if (s.type === 'comment') { this.m.removeComment(s.id); this.toast('Comment deleted. Ctrl+Z brings it back.'); }
     this.select(null);
   }
 

@@ -14,8 +14,10 @@
 //                    at: seconds on the ruler | null (free on the canvas), lane: row under the ruler
 //     picture:       media, mime, text (caption)
 //   link    { id, room, from, to, kind: 'grew' }   `to` grew out of `from` (lineage)
-//   comment { id, room, target: itemId|'room'|'marker:<id>', at: null | { t, take? } | { version, start, end },
-//             layer, text, by, created }
+//   comment { id, room, target: itemId|'room'|'ruler'|'marker:<id>', at: null | { t, take? } | { version, start, end },
+//             layer, text, by, created, x?, y? }  (x, y: where the comment sits on the canvas, when placed;
+//             target 'room' = free on the canvas, 'ruler' = a moment { t } of the time scale)
+//   room.activeLayer?: the layer new comments go in (else the newest)
 //
 // Principles: material outlives method; history is first-class; anchors never silently drift or
 // vanish (when what a lyric hangs on goes, the lyric is re-hung where it stood); every item has a
@@ -441,16 +443,56 @@ export function addLayer(world, roomId, name, now = Date.now()) {
   return layer;
 }
 
-export const currentLayer = (room) => room?.layers?.[room.layers.length - 1] || null;
+export const currentLayer = (room) => room?.layers?.find((l) => l.id === room.activeLayer) || room?.layers?.[room.layers.length - 1] || null;
 
-export function addComment(world, roomId, { target, at = null, text, by = '' }, now = Date.now()) {
+// Each layer's colour, by its place in the room's list, so passes tell apart on the canvas.
+export const LAYER_COLOURS = ['#c98a3c', '#5d8d95', '#a0627a', '#6f7fb3', '#7c9a5e', '#9b7bb0'];
+export function layerColour(room, layerId) {
+  const i = (room?.layers || []).findIndex((l) => l.id === layerId);
+  return LAYER_COLOURS[(i < 0 ? 0 : i) % LAYER_COLOURS.length];
+}
+
+export function setActiveLayer(world, roomId, layerId) {
+  const room = roomOf(world, roomId);
+  if (!room || !room.layers.some((l) => l.id === layerId)) return null;
+  room.activeLayer = layerId;
+  return room;
+}
+
+export function renameLayer(world, roomId, layerId, name) {
+  const l = roomOf(world, roomId)?.layers.find((x) => x.id === layerId);
+  const n = tidy(name, 40);
+  if (!l || !n) return null;
+  l.name = n;
+  touch(world, roomId);
+  return l;
+}
+
+const validTarget = (world, roomId, target) => target === 'room' || target === 'ruler'
+  || (String(target).startsWith('marker:') && !!roomOf(world, roomId)?.markers.some((m) => `marker:${m.id}` === target))
+  || world.items.some((i) => i.id === target && i.room === roomId);
+
+export function addComment(world, roomId, { target, at = null, text, by = '', x, y }, now = Date.now()) {
   const room = roomOf(world, roomId);
   const body = String(text || '').trim();
   if (!room || !body || !target) return null;
   const layer = currentLayer(room) || addLayer(world, roomId, null, now);
   const c = { id: newId('c', now), room: roomId, target, at: at ? { ...at } : null, layer: layer.id, text: body.slice(0, 4000), by, created: now };
+  if (Number.isFinite(x) && Number.isFinite(y)) { c.x = Math.round(x); c.y = Math.round(y); }
   world.comments.push(c);
   touch(world, roomId, now);
+  return c;
+}
+
+// Moves, rewords, re-anchors or re-layers a comment. changes: { x, y, text, target, at, layer }.
+export function updateComment(world, id, changes = {}) {
+  const c = world.comments.find((x) => x.id === id);
+  if (!c) return null;
+  if (Number.isFinite(changes.x) && Number.isFinite(changes.y)) { c.x = Math.round(changes.x); c.y = Math.round(changes.y); }
+  if (changes.text != null) { const t = String(changes.text).trim(); if (t) c.text = t.slice(0, 4000); }
+  if (changes.target != null && validTarget(world, c.room, changes.target)) { c.target = changes.target; c.at = changes.at ? { ...changes.at } : null; }
+  if (changes.layer && roomOf(world, c.room)?.layers.some((l) => l.id === changes.layer)) c.layer = changes.layer;
+  touch(world, c.room);
   return c;
 }
 
@@ -465,6 +507,7 @@ export function removeLayer(world, roomId, layerId) {
   const room = roomOf(world, roomId);
   if (!room) return;
   room.layers = room.layers.filter((l) => l.id !== layerId);
+  if (room.activeLayer === layerId) delete room.activeLayer;
   world.comments = world.comments.filter((c) => !(c.room === roomId && c.layer === layerId));
   touch(world, roomId);
 }
@@ -564,7 +607,7 @@ export function mend(raw) {
   for (const i of w.items) if (i.anchor && i.anchor.to !== 'ruler' && !items.has(i.anchor.to)) i.anchor = null;
   w.links = (Array.isArray(raw.links) ? raw.links : []).filter((l) => l && items.has(l.from) && items.has(l.to));
   w.comments = (Array.isArray(raw.comments) ? raw.comments : []).filter((c) => c && c.id && rooms.has(c.room)
-    && (items.has(c.target) || c.target === 'room' || String(c.target).startsWith('marker:')));
+    && (items.has(c.target) || c.target === 'room' || c.target === 'ruler' || String(c.target).startsWith('marker:')));
   for (const c of w.comments) {
     const room = roomById.get(c.room);
     if (!room.layers.some((l) => l.id === c.layer)) {

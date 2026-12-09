@@ -23,14 +23,27 @@ One song's workspace, full screen (`app.shell.showScreen('room', …)`, `#song-<
 - **Rotate tool** (`rotate.js`): a dial on the pivot (clicks onto 15° steps; Shift for none; Alt for
   tenths), an exact angle field, ±15/±1/±0.1 nudges, pivot choice, and a shelf of odd angles
   (Dutch 12°, Earth tilt 23.4°, Golden 61.8°, Golden angle 137.5°…, Surprise). `[` and `]` nudge.
-- **Panel** (`panel.js`): what is selected (song, section, recording, box, picture): name, place,
-  takes or versions, anchor, colour, text size, width, angle, tags, grow, send to another song, bin,
-  delete; the song's title, tags, length, sections, finished track and method. Then **comments in
-  layers** ("passes"): on the whole thing, a moment of a recording (at its playhead), selected words
-  of a version, a section or the song; show, hide or delete a pass at any time.
+- **Docks** (`dock.js`): panels stacked in columns; each folds, closes (Window menu brings it back)
+  and each column collapses to icons. Saved as 'docks'. One panel per job:
+  - **Properties** (`panel.js`): what the selection is: name, takes or versions, anchor, tags,
+    lineage, send to another song, bin, delete; for the song its title, tags, sections, finished
+    track and method; for a comment its words, anchor and layer.
+  - **Transform** (`transform.js`): X, Y, W and angle as typed numbers (arrows nudge, Shift ×10),
+    turn 90° and level; time and lane for a recording on the time scale; the time scale's place,
+    length, angle and zoom of time.
+  - **Appearance** (`appearance.js`): colour, text size, a recording drawn as Waveform or Line
+    (`item.look`, else `room.stripLook`); the song's colour.
+  - **Objects**: every item, newest first; click to select and bring it into view.
+  - **Comment layers** and **Comments** (`comments.js`), a dock of their own: show, hide, rename,
+    choose the layer new comments go in (`room.activeLayer`), delete; every comment by layer.
+- **Comments on the canvas** (`notes.js`): each comment is a pin or a card (`commentLook`) at its own
+  place (`comment.x`, `comment.y`), with a thread to its anchor: an item (a moment of a recording,
+  words of a version), a section, a moment of the time scale (`target: 'ruler'`), or none
+  (`'room'`, floating). Drag to move, drag its corner dot onto anything to re-anchor, double-click
+  to reword. The Comment tool (C) places one where you click.
 - **Force fields**: every item casts a misty glow on the canvas behind it, in its kind's colour, as
   strong as its fate (in the song strongest, binned barely there), brightening while it plays.
-- Keys: Space play/pause, V/H/R, P panel, Delete, Ctrl/⌘+Z and Shift+Ctrl/⌘+Z, Esc, + − 0.
+- Keys: Space play/pause, V/H/R/C, P panels, Delete, Ctrl/⌘+Z and Shift+Ctrl/⌘+Z, Esc, + − 0.
 
 Rules with tests: `geometry.js` (ruler and strip frames, anchors, drops, snapping).
 

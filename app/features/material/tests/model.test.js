@@ -106,6 +106,29 @@ test('comments stack in layers, oldest first; a layer goes with its comments', (
   assert.equal(M.addComment(w, room.id, { target: p.id, text: '   ' }), null);
 });
 
+test('comments sit on the canvas, re-anchor to anything, and go in the active layer', () => {
+  const { w, room } = setup();
+  const p = M.makeItem(w, room.id, { kind: 'picture', media: 'p' });
+  const c = M.addComment(w, room.id, { target: 'room', text: 'free', x: 10.4, y: 20.6 });
+  assert.deepEqual([c.x, c.y], [10, 21]);
+  M.updateComment(w, c.id, { target: p.id });
+  assert.equal(c.target, p.id);
+  M.updateComment(w, c.id, { target: 'ruler', at: { t: 12 } });
+  assert.deepEqual([c.target, c.at.t], ['ruler', 12]);
+  M.updateComment(w, c.id, { target: 'nothing' });
+  assert.equal(c.target, 'ruler', 'an unknown target is refused');
+  const l1 = room.layers[0];
+  const l2 = M.addLayer(w, room.id, 'Mix notes');
+  M.setActiveLayer(w, room.id, l1.id);
+  assert.equal(M.addComment(w, room.id, { target: 'room', text: 'x' }).layer, l1.id);
+  M.renameLayer(w, room.id, l2.id, 'Mix');
+  assert.equal(l2.name, 'Mix');
+  assert.ok(M.layerColour(room, l1.id) !== M.layerColour(room, l2.id));
+  M.removeLayer(w, room.id, l1.id);
+  assert.equal(M.currentLayer(room).id, l2.id);
+  assert.equal(M.mend(JSON.parse(JSON.stringify(w))).comments.length, 0, 'comments went with their layer');
+});
+
 test('fates: on the ruler is in the song; its roots feed it', () => {
   const { w, room } = setup();
   const seed = M.makeItem(w, room.id, { kind: 'words', text: 'theme' });

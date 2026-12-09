@@ -34,8 +34,15 @@ from Home to a room to a dialog, follows the same few rules.
 - Rooms follow the layout of professional desktop editors, such as Adobe's apps:
   - a tool rail on the left (the tools, then the things you can add);
   - an options bar along the top that changes with the selection;
-  - a docked panel on the right, with tabs for Properties, Comments and Items, and sections that fold.
-- Keyboard shortcuts and cursor behaviour stay as they are.
+  - docked panels, **one panel per job**, never mixed: Properties (what the thing is), Transform
+    (where it sits and how it is turned, as typed numbers), Appearance (how it looks), Objects
+    (everything in the room); and Comments in a dock of their own (Comment layers, Comments);
+  - panels fold to their title bar, close (the Window menu brings them back), and each dock
+    collapses to a strip of icons. Where everything is, is remembered;
+  - dense and aligned: 28px title bars, 26px fields, short labels (X, Y, W, °), hairline dividers.
+- Comments are objects on the canvas: pins (or cards) in their layer's colour, each with a thread to
+  what it is anchored to, or floating.
+- Keyboard shortcuts and cursor behaviour stay as they are (new tools only add keys, such as C).
 
 ## 6. Type
 - Song titles and headings use spaced capitals (Instrument Sans, 600, tracking about .3em).

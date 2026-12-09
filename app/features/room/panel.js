@@ -1,6 +1,7 @@
-// The inspector panel beside the canvas: edits what is selected (a recording and its takes, a box
-// and its versions and anchor, a picture, a section, or the song itself) and holds the comments on
-// it, in layers ("passes") that can be shown, hidden or deleted at any time.
+// The Properties panel: what the selection IS (a recording and its takes, a box and its versions and
+// anchor, a picture, a section, a comment, or the song itself). Where it sits and how it is turned
+// is the Transform panel (transform.js), how it looks is Appearance (appearance.js), and comments
+// have their own dock (comments.js). The small builders here (section, field, buttons) are shared.
 
 import { ui } from 'folio';
 import { icon } from './icons.js';
@@ -9,7 +10,7 @@ import { audioDuration } from './files.js';
 
 const { el } = ui;
 
-const ago = (t) => {
+export const ago = (t) => {
   const s = Math.max(0, (Date.now() - t) / 1000);
   if (s < 60) return 'just now';
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
@@ -17,55 +18,36 @@ const ago = (t) => {
   return new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 };
 
-const btn = (label, onclick, { ic, cls = '', title } = {}) => el('button', { type: 'button', class: `pn-btn ${cls}`, title: title || null, onclick }, ic ? icon(ic) : null, label ? el('span', {}, label) : null);
-const iconBtn = (ic, title, onclick, cls = '') => el('button', { type: 'button', class: `pn-ib ${cls}`, title, 'aria-label': title, onclick }, icon(ic));
+export const btn = (label, onclick, { ic, cls = '', title } = {}) => el('button', { type: 'button', class: `pn-btn ${cls}`, title: title || null, onclick }, ic ? icon(ic) : null, label ? el('span', {}, label) : null);
+export const iconBtn = (ic, title, onclick, cls = '') => el('button', { type: 'button', class: `pn-ib ${cls}`, title, 'aria-label': title, onclick }, icon(ic));
 // Sections fold like an editor's property groups; which ones are folded is remembered per title.
 let FOLDED = new Set(); let REFOLD = () => {};
-const section = (title, ...kids) => {
+export const section = (title, ...kids) => {
   const folded = title && FOLDED.has(title);
   return el('section', { class: `pn-sec${folded ? ' folded' : ''}` },
     title ? el('h3', {}, el('button', { type: 'button', class: 'pn-fold', 'aria-expanded': String(!folded), onclick: () => { if (FOLDED.has(title)) FOLDED.delete(title); else FOLDED.add(title); REFOLD(); } }, el('i', { class: 'pn-chev' }), title)) : null,
     folded ? null : kids);
 };
-const row = (...kids) => el('div', { class: 'pn-row' }, ...kids);
-const field = (label, input) => el('label', { class: 'pn-field' }, el('span', {}, label), input);
+export const row = (...kids) => el('div', { class: 'pn-row' }, ...kids);
+export const field = (label, input) => el('label', { class: 'pn-field' }, el('span', {}, label), input);
 
-export function renderPanel(R, node) {
+// Sections remember being folded (per title); the room calls this before drawing its panels.
+export function setFolds(R, redraw) { FOLDED = R.folded; REFOLD = () => { R.saveFolded(); redraw(); }; }
+
+// The selection's head line (kind, name, fate), at the top of the Properties panel.
+export function propertiesPanel(R) {
   const m = R.m;
   const room = R.room;
   const sel = R.cur.sel;
   const item = sel?.type === 'item' ? m.item(sel.id) : null;
   const marker = sel?.type === 'marker' ? room.markers.find((x) => x.id === sel.id) : null;
-  const scroll = node.querySelector('.pn-scroll')?.scrollTop || 0;
-  // Keep the focus (and the caret) where it was when the panel is drawn again.
-  const fields = () => [...node.querySelectorAll('input, textarea, select')];
-  const act = document.activeElement;
-  const focusAt = node.contains(act) ? fields().indexOf(act) : -1;
-  const focusCls = focusAt >= 0 ? act.className : '';
-  const caret = focusAt >= 0 && 'selectionStart' in act ? [act.selectionStart, act.selectionEnd] : null;
-
-  let head; let body; let target;
-  if (item) { ({ head, body } = itemPanel(R, item)); target = item.id; }
-  else if (marker) { ({ head, body } = markerPanel(R, marker)); target = `marker:${marker.id}`; }
-  else { ({ head, body } = songPanel(R, room)); target = 'room'; }
-
-  FOLDED = R.folded; REFOLD = () => { R.saveFolded(); renderPanel(R, node); };
-  // Tabs, as in an editor's docked panel: the selection's properties, its comments, and every
-  // item in the room as a list (click one to select it).
-  const tab = R.panelTab || 'props';
-  const nComments = m.commentsOn(room.id, target).length;
-  const tabs = el('div', { class: 'pn-tabs', role: 'tablist' }, [['props', 'Properties'], ['comments', nComments ? `Comments ${nComments}` : 'Comments'], ['layers', 'Items']].map(([k, label]) =>
-    el('button', { type: 'button', role: 'tab', class: `pn-tab${tab === k ? ' on' : ''}`, 'aria-selected': String(tab === k), onclick: () => { R.panelTab = k; renderPanel(R, node); } }, label)));
-  const content = tab === 'comments' ? [commentsPanel(R, target, item)] : tab === 'layers' ? [itemsList(R)] : body;
-  const inner = el('div', { class: 'pn-scroll' }, ...content);
-  node.replaceChildren(
-    el('header', { class: 'pn-head' }, head, iconBtn('close', 'Hide the panel (P)', () => R.togglePanel(), 'pn-hide')),
-    tabs, inner);
-  inner.scrollTop = scroll;
-  if (focusAt >= 0) {
-    const f = fields()[focusAt];
-    if (f && f.className === focusCls) { f.focus({ preventScroll: true }); if (caret && f.setSelectionRange) try { f.setSelectionRange(...caret); } catch { /* not a text field */ } }
-  }
+  const comment = sel?.type === 'comment' ? m.comment(sel.id) : null;
+  let head; let body;
+  if (item) ({ head, body } = itemPanel(R, item));
+  else if (marker) ({ head, body } = markerPanel(R, marker));
+  else if (comment) ({ head, body } = commentPanel(R, comment));
+  else ({ head, body } = songPanel(R, room));
+  return [el('div', { class: 'pn-headline' }, head), ...body];
 }
 
 // ---- The song ----
@@ -80,18 +62,6 @@ function songPanel(R, room) {
   const body = [];
   body.push(section('Title', el('input', { class: 'pn-input pn-big', value: room.title, maxlength: '120', onchange: (e) => m.renameRoom(id, e.target.value) })));
   body.push(section('Tags', tagEditor(R, room)));
-  body.push(section('Colour', el('div', { class: 'pn-swatches pn-tints' }, [null, ...m.ROOM_TINTS].map((c) => el('button', {
-    type: 'button', class: `pn-sw${(room.color || null) === c ? ' on' : ''}${c ? '' : ' none'}`, style: c ? `--c:${c}` : null,
-    title: c ? 'Tint this song\'s pane and room' : 'Clear glass', 'aria-label': c ? `Tint ${c}` : 'No tint', onclick: () => m.updateRoom(id, { color: c }),
-  })))));
-
-  const r = room.ruler;
-  body.push(section('Time scale',
-    row(field('Length', el('input', { class: 'pn-input', value: mmss(r.seconds), onchange: (e) => { const s = parseTime(e.target.value); if (s) m.updateRoom(id, { ruler: { seconds: s } }); else e.target.value = mmss(r.seconds); } })),
-      field('Angle', el('div', { class: 'pn-angle' }, el('span', {}, `${Math.round(r.angle * 10) / 10}°`), btn('Rotate', () => { R.select({ type: 'ruler' }); R.setTool('rotate'); }, { ic: 'rotate' })))),
-    field('Zoom of time', el('input', { type: 'range', min: '6', max: '80', step: '1', value: String(r.pps), class: 'pn-range',
-      oninput: (e) => { R.cur.draft.set('ruler', { pps: Number(e.target.value) }); R.layout(); },
-      onchange: (e) => { R.cur.draft.delete('ruler'); m.updateRoom(id, { ruler: { pps: Number(e.target.value) } }); } }))));
 
   const marks = room.markers.map((k) => el('div', { class: 'pn-mk' },
     el('i', { class: 'pn-mkdot' }),
@@ -167,7 +137,6 @@ function markerPanel(R, k) {
   const head = el('div', { class: 'pn-title' }, icon('marker'), el('b', {}, 'Section'));
   const body = [section(null,
     field('Name', el('input', { class: 'pn-input pn-big', value: k.name, onchange: (e) => m.updateMarker(id, k.id, { name: e.target.value }) })),
-    field('Starts at', el('input', { class: 'pn-input pn-time', value: mmss(k.t), onchange: (e) => { const t = parseTime(e.target.value, true); if (t != null) m.updateMarker(id, k.id, { t }); } })),
     el('div', { class: 'pn-chips' }, ...(m.method(R.room.method)?.suggest || ['Verse', 'Chorus', 'Bridge']).map((n) => el('button', { type: 'button', class: `pn-chip${n === k.name ? ' on' : ''}`, onclick: () => m.updateMarker(id, k.id, { name: n }) }, n))),
     row(btn('Play from here', () => R.player?.playSong(id, k.t), { ic: 'play' }), btn('Remove', () => { m.removeMarker(id, k.id); R.select(null); }, { ic: 'trash', cls: 'danger' })))];
   return { head, body };
@@ -186,36 +155,9 @@ function itemPanel(R, item) {
   if (item.kind === 'memo') body.push(...memoParts(R, item));
   else if (item.kind === 'picture') body.push(...pictureParts(R, item));
   else body.push(...textParts(R, item));
-  body.push(section('Look', lookParts(R, item)));
-  if (room.tags.length || true) body.push(section('Tags', tagEditor(R, room, item)));
+  body.push(section('Tags', tagEditor(R, room, item)));
   body.push(section('Fate', lifeParts(R, item)));
   return { head, body };
-}
-
-function lookParts(R, item) {
-  const m = R.m;
-  const sw = [null, ...m.TAG_COLORS].map((c) => el('button', {
-    type: 'button', class: `pn-sw${(item.color || null) === c ? ' on' : ''}${c ? '' : ' none'}`, style: c ? `--c:${c}` : null,
-    title: c ? 'Use this colour' : 'The kind\'s own colour', 'aria-label': c ? `Colour ${c}` : 'Default colour', onclick: () => m.updateItem(item.id, { color: c }),
-  }));
-  const kids = [field('Colour', el('div', { class: 'pn-swatches' }, sw))];
-  if (item.kind === 'lyrics' || item.kind === 'words') {
-    const def = item.kind === 'lyrics' ? 17 : 15;
-    kids.push(field('Text size', el('div', { class: 'pn-size' },
-      el('input', { type: 'range', min: '11', max: '40', step: '1', value: String(item.size || def), class: 'pn-range',
-        oninput: (e) => { R.cur.draft.set(item.id, { size: Number(e.target.value) }); R.layout(); e.target.nextSibling.textContent = `${e.target.value}px`; },
-        onchange: (e) => { R.cur.draft.delete(item.id); m.updateItem(item.id, { size: Number(e.target.value) }); } }),
-      el('small', {}, `${item.size || def}px`))));
-  }
-  if (item.kind !== 'memo' || item.at == null) {
-    kids.push(field('Width', el('input', { type: 'range', min: '120', max: item.kind === 'picture' ? '900' : '640', step: '10', value: String(item.w || (item.kind === 'lyrics' ? 260 : item.kind === 'picture' ? 220 : 220)), class: 'pn-range',
-      oninput: (e) => { R.cur.draft.set(item.id, { w: Number(e.target.value) }); R.layout(); },
-      onchange: (e) => { R.cur.draft.delete(item.id); m.updateItem(item.id, { w: Number(e.target.value) }); } })));
-  }
-  const a = R.cur.parts.get(item.id)?.pos?.angle ?? item.angle ?? 0;
-  kids.push(field('Angle', el('div', { class: 'pn-angle' }, el('span', {}, `${Math.round(a * 10) / 10}°`), btn('Rotate', () => R.setTool('rotate'), { ic: 'rotate' }),
-    a ? btn('Level', () => m.updateItem(item.id, { angle: item.anchor ? 0 : 0 }), {}) : null)));
-  return el('div', { class: 'pn-stack' }, kids);
 }
 
 function lifeParts(R, item) {
@@ -247,16 +189,6 @@ function memoParts(R, item) {
   const out = [];
   out.push(section('Name', el('input', { class: 'pn-input pn-big', value: item.text || '', placeholder: 'Recording', maxlength: '120', onchange: (e) => m.updateItem(item.id, { text: e.target.value }) })));
   const unsorted = room.kind === 'unsorted';
-  out.push(section('Place', unsorted ? el('p', { class: 'pn-note' }, 'Send it to a song to put it on a time scale.')
-    : item.at != null
-      ? el('div', { class: 'pn-stack' },
-        el('p', { class: 'pn-note' }, `On the time scale at ${mmss(item.at)}, lane ${item.lane + 1}${m.sectionAt(room, item.at) ? `, in ${m.sectionAt(room, item.at).name}` : ''}. It plays when the song plays.`),
-        row(field('Starts at', el('input', { class: 'pn-input pn-time', value: mmss(item.at), onchange: (e) => { const t = parseTime(e.target.value, true); if (t != null) m.updateItem(item.id, { at: t }); } })),
-          field('Lane', el('input', { class: 'pn-input pn-time', type: 'number', min: '1', max: '7', value: String(item.lane + 1), onchange: (e) => m.updateItem(item.id, { lane: Math.max(0, Math.min(6, Number(e.target.value) - 1)) }) }))),
-        row(btn('Take off the time scale', () => { const f = R.cur.parts.get(item.id)?.el; const pos = place(R, item); m.updateItem(item.id, { at: null, x: pos.x, y: pos.y + 140, angle: room.ruler.angle }); f?.blur(); }, { ic: 'unpin' })))
-      : el('div', { class: 'pn-stack' }, el('p', { class: 'pn-note' }, 'Free on the canvas: it doesn\'t play with the song. Drag it onto a lane under the time scale, or:'),
-        row(btn('Put on the time scale at the playhead', () => { const t = s?.mode === 'song' && s.roomId === room.id ? s.t : 0; const at = Math.round(t * 4) / 4; m.updateItem(item.id, { at, lane: R.freeLane(at, item.seconds || 3) }); }, { ic: 'pin' })))));
-
   const playingTake = s?.mode === 'rec' && s.itemId === item.id && s.playing ? s.takeId : null;
   const takes = item.takes.slice().reverse().map((t) => el('div', { class: `pn-take${t.id === item.active ? ' on' : ''}` },
     el('button', { type: 'button', class: 'pn-star', title: t.id === item.active ? 'The take in use' : 'Use this take', 'aria-label': 'Use this take', onclick: () => m.chooseTake(item.id, t.id) }, icon(t.id === item.active ? 'starOn' : 'star')),
@@ -271,7 +203,7 @@ function memoParts(R, item) {
   return out;
 }
 
-function place(R, item) {
+export function place(R, item) {
   const part = R.cur.parts.get(item.id);
   const r = part?.el.getBoundingClientRect();
   if (!r) return { x: item.x, y: item.y };
@@ -327,91 +259,7 @@ function pictureParts(R, item) {
   return [section('Caption', el('input', { class: 'pn-input', value: item.text || '', placeholder: 'What it is', maxlength: '200', onchange: (e) => m.updateItem(item.id, { text: e.target.value }) }))];
 }
 
-// ---- Comments, in layers ----
-
-function commentsPanel(R, target, item) {
-  const m = R.m;
-  const room = R.room;
-  const id = room.id;
-  const all = m.commentsOn(id, target);
-  const layers = room.layers;
-  const count = (l) => m.comments(id).filter((c) => c.layer === l.id).length;
-
-  const layerRows = layers.map((l, i) => el('div', { class: `pn-layer${l.hidden ? ' off' : ''}${i === layers.length - 1 ? ' cur' : ''}` },
-    iconBtn(l.hidden ? 'eyeOff' : 'eye', l.hidden ? 'Show this pass' : 'Hide this pass', () => m.toggleLayer(id, l.id)),
-    el('span', { class: 'pn-lname' }, l.name, i === layers.length - 1 ? el('em', {}, 'new comments go here') : null),
-    el('small', {}, `${count(l)} · ${ago(l.created)}`),
-    iconBtn('trash', `Delete ${l.name} and its comments`, () => { m.removeLayer(id, l.id); R.toast(`${l.name} deleted. Ctrl+Z brings it back.`); })));
-
-  const order = new Map(layers.map((l, i) => [l.id, i]));
-  const groups = new Map();
-  for (const c of all) { if (!groups.has(c.layer)) groups.set(c.layer, []); groups.get(c.layer).push(c); }
-  const list = [...groups].sort((a, b) => (order.get(a[0]) ?? 0) - (order.get(b[0]) ?? 0)).map(([lid, cs]) => {
-    const l = layers.find((x) => x.id === lid);
-    return el('div', { class: `pn-cgroup${l?.hidden ? ' off' : ''}` }, el('div', { class: 'pn-cglabel' }, l?.name || 'Pass'),
-      cs.map((c) => commentRow(R, c, item)));
-  });
-
-  // Adding
-  const ta = el('textarea', { class: 'pn-input pn-cin', rows: '2', placeholder: 'Add a comment…', 'aria-label': 'Comment' });
-  ta.value = R.cur.commentDraft || '';
-  ta.addEventListener('input', () => { R.cur.commentDraft = ta.value; });
-  const scope = el('div', { class: 'pn-cscope' });
-  const update = () => {
-    const at = where();
-    scope.replaceChildren(at.label ? el('span', {}, icon(at.icon || 'comment'), at.label) : el('span', {}, 'On the whole thing'));
-  };
-  const where = () => {
-    if (item?.kind === 'memo') {
-      const s = R.player?.state;
-      const t = s?.mode === 'rec' && s.itemId === item.id ? s.t : R.cur.recT?.id === item.id ? R.cur.recT.t : null;
-      if (t != null && item.media) { const take = item.takes.find((x) => x.id === item.active); return { at: { t: Math.round(t * 100) / 100, take: item.active }, label: `At ${mmss(t)} of ${take?.name || 'the take'}`, icon: 'pin' }; }
-      return { at: null, label: 'On the recording (click the strip or play it to comment on a moment)' };
-    }
-    const w = R.cur.wordSel;
-    if (item && w?.id === item.id && w.version === item.active) return { at: { version: w.version, start: w.start, end: w.end }, label: `On "${clip((item.text || '').slice(w.start, w.end), 32)}"`, icon: 'lyrics' };
-    if (item?.versions) return { at: null, label: 'On the whole box (select words above to comment on them)' };
-    if (target === 'room') return { at: null, label: 'On the song' };
-    return { at: null, label: null };
-  };
-  R.panelHint = update;
-  update();
-  const add = () => {
-    const text = ta.value.trim();
-    if (!text) return;
-    const { at } = where();
-    m.addComment(id, { target, at, text });
-    ta.value = '';
-    R.cur.commentDraft = '';
-    R.cur.wordSel = null;
-  };
-  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); add(); } e.stopPropagation(); });
-  ta.addEventListener('focus', update);
-
-  return section(null,
-    el('div', { class: 'pn-chead' }, el('h3', {}, 'Comments'), btn('New pass', () => { const l = m.addLayer(id); if (l) R.toast(`${l.name} started: new comments go in it.`); }, { ic: 'layers', cls: 'ghost', title: 'Start a new layer of comments, e.g. for a new listening session' })),
-    layers.length ? el('div', { class: 'pn-layers' }, layerRows) : null,
-    el('div', { class: 'pn-comments' }, list.length ? list : el('p', { class: 'pn-note' }, 'No comments here yet.')),
-    el('div', { class: 'pn-cadd' }, scope, ta, row(el('small', { class: 'pn-hint' }, 'Ctrl+Enter'), btn('Comment', add, { cls: 'primary' }))));
-}
-
-function commentRow(R, c, item) {
-  const m = R.m;
-  let quote = null;
-  if (c.at?.t != null && item?.kind === 'memo') {
-    const take = item.takes.find((t) => t.id === c.at.take);
-    quote = el('button', { type: 'button', class: 'pn-cq', title: 'Play from this moment', onclick: () => R.player?.playRecording(item.id, c.at.t, c.at.take || null) }, icon('play'), `${mmss(c.at.t)}${take && item.takes.length > 1 ? ` · ${take.name}` : ''}`);
-  } else if (c.at?.version && item?.versions) {
-    const v = item.versions.find((x) => x.id === c.at.version);
-    const i = item.versions.indexOf(v);
-    if (v) quote = el('span', { class: 'pn-cq words' }, `"${clip(v.text.slice(c.at.start, c.at.end), 40)}"${item.versions.length > 1 ? ` · ${String.fromCharCode(65 + i)}` : ''}`);
-  }
-  return el('div', { class: 'pn-c' },
-    el('div', { class: 'pn-cmeta' }, el('b', {}, c.by || 'You'), el('small', {}, ago(c.created)), iconBtn('close', 'Delete this comment', () => m.removeComment(c.id), 'pn-cdel')),
-    quote, el('p', {}, c.text));
-}
-
-const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+export const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 // "1:23", "83", "1:23.5" → seconds. allowZero lets 0 through.
 export function parseTime(text, allowZero = false) {
@@ -425,15 +273,36 @@ export function parseTime(text, allowZero = false) {
   return v;
 }
 
-// ---- Items: every item in the room, newest first, as an editor's layers list ----
+// ---- A comment ----
 
-function itemsList(R) {
+function commentPanel(R, c) {
+  const m = R.m;
+  const room = R.room;
+  const head = el('div', { class: 'pn-title' }, icon('comment'), el('b', {}, 'Comment'), el('span', { class: 'pn-fate', style: `color:${m.layerColour(room.id, c.layer)}` }, room.layers.find((l) => l.id === c.layer)?.name || ''));
+  const ta = el('textarea', { class: 'pn-text', rows: '4', 'aria-label': 'Comment' });
+  ta.value = c.text;
+  ta.addEventListener('change', () => m.updateComment(c.id, { text: ta.value }));
+  ta.addEventListener('keydown', (e) => e.stopPropagation());
+  return { head, body: [
+    section('Comment', el('div', { class: 'pn-cmeta' }, el('b', {}, c.by || 'You'), el('small', {}, ago(c.created))), ta),
+    section('Anchored to', el('p', { class: 'pn-note' }, R.anchorLabel(c)),
+      el('small', { class: 'pn-hint' }, 'Drag the dot at the comment\'s corner onto anything on the canvas to anchor it there, or onto empty canvas to let it float.'),
+      c.target !== 'room' ? row(btn('Let it float', () => m.updateComment(c.id, { target: 'room', at: null }), { ic: 'unpin' })) : null),
+    section('Layer', el('select', { class: 'pn-input', onchange: (e) => m.updateComment(c.id, { layer: e.target.value }) },
+      room.layers.map((l) => el('option', { value: l.id, selected: l.id === c.layer }, l.name)))),
+    section(null, row(btn('Delete', () => { m.removeComment(c.id); R.select(null); }, { ic: 'trash', cls: 'danger' }))),
+  ] };
+}
+
+// ---- Objects: every item in the room, newest first, like an editor's layers list ----
+
+export function objectsPanel(R) {
   const m = R.m;
   const room = R.room;
   const fates = m.fates(room.id);
   const names = { memo: 'Recording', lyrics: 'Lyrics', words: 'Note', picture: 'Picture' };
   const items = m.items(room.id).slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
-  if (!items.length) return section(null, el('p', { class: 'pn-note' }, 'Nothing here yet. Record, or add lyrics, a note or a picture from the tool rail.'));
+  if (!items.length) return el('p', { class: 'pn-note pn-pad' }, 'Nothing here yet. Record, or add lyrics, a note or a picture from the tool rail.');
   const sel = R.cur.sel;
   return el('div', { class: 'pn-items' }, items.map((it) => {
     const fate = fates.get(it.id)?.fate || 'loose';
