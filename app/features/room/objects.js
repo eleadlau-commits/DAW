@@ -75,8 +75,11 @@ export function makeStrip(api) {
   let drawn = '';
   return {
     el: node, play, takes,
-    update({ item, frame, selected, fate, comments = [], hiddenLayers = new Set() }) {
+    update({ item, frame, selected, fate, comments = [], hiddenLayers = new Set(), look = 'wave' }) {
       place(node, frame.origin.x, frame.origin.y, frame.angle);
+      // 'line': the recording drawn simply, as its length with a triangle to play it (as a song's
+      // length shows on its pane on Home); 'wave': its waveform.
+      node.classList.toggle('look-line', look === 'line');
       node.style.width = `${frame.width}px`;
       node.style.height = `${STRIP_H}px`;
       node.classList.toggle('sel', !!selected);

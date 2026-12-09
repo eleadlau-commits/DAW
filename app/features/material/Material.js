@@ -153,6 +153,12 @@ export default class Material extends Feature {
       toggleLayer: (roomId, id) => { const l = M.roomOf(W(), roomId)?.layers.find((x) => x.id === id); if (l) { l.hidden = !l.hidden || undefined; this.save(roomId); } },
       addComment: (roomId, fields) => commit(roomId, M.addComment(W(), roomId, { by: this.slot('account').items[0]?.name?.() || '', ...fields })),
       removeComment: (id) => { const c = M.removeComment(W(), id); if (c) this.save(c.room); },
+      updateComment: (id, changes) => { const c = M.updateComment(W(), id, changes); if (c) this.save(c.room); return c; },
+      comment: (id) => W().comments.find((c) => c.id === id) || null,
+      setActiveLayer: (roomId, id) => { if (M.setActiveLayer(W(), roomId, id)) this.save(roomId); },
+      renameLayer: (roomId, id, name) => commit(roomId, M.renameLayer(W(), roomId, id, name)),
+      currentLayer: (roomId) => M.currentLayer(M.roomOf(W(), roomId)),
+      layerColour: (roomId, id) => M.layerColour(M.roomOf(W(), roomId), id),
 
       // Undo, per room
       undo: (roomId) => this.step(roomId, -1),
