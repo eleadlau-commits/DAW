@@ -3,6 +3,8 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
+  { v: '0.14.2', date: '2026-12-09', notes: [
+    'The logo\'s "Flowstate" line is now the size and spacing of the approved design: larger and closer, running to the wordmark\'s centre line, with the long p ending level with it.'] },
   { v: '0.14.1', date: '2026-12-09', notes: [
     'Home: Add a song is back at the right end, and the songs stand in the order they were made, so a new song appears on the right beside Add a song. The row no longer reshuffles when you work on a song.',
     'Each recording has a small fold button on its bar (shows on hover): fold it to a line, or open it back to its waveform.',
