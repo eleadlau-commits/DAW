@@ -72,7 +72,7 @@ export default class Home extends Feature {
     this.root = el('div', { class: 'hm' },
       el('div', { class: 'hm-aura', 'aria-hidden': 'true' }, el('i'), el('i'), el('i')),
       el('header', { class: 'hm-top' },
-        el('div', { class: 'hm-brand' }, wordmark({ size: 34 })),
+        el('div', { class: 'hm-brand' }, wordmark({ size: 34, wave: 'crest' })),
         el('label', { class: 'hm-find' }, icon('search'), this.search),
         this.skinPick = el('div', { class: 'hm-skins', role: 'group', 'aria-label': 'Look' },
           ...Object.entries(SKINS).map(([k, v]) => el('button', { type: 'button', class: 'hm-skin', 'data-skin': k, title: v.name, 'aria-label': v.name, onclick: () => this.setSkin(k) }, icon(k === 'cylinder' ? 'cyl' : 'panes')))),

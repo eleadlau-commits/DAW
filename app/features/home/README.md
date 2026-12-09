@@ -38,4 +38,8 @@ colour, no gradient, no outline, only the text colour.
 - The mark is the R with its pane; the wordmark is "Ripple" with the same pane; "flowstate"
   hangs from the pane's left edge in Instrument Serif italic at 0.36 of the type size: hard
   glass above, soft flow below.
+- **Sound-wave strokes.** The four upright strokes of "ipple" (i, p, p, l) are drawn as level bars
+  of different lengths, like the equaliser symbol: descenders of the p's drop, the l rises
+  (`WAVES` in logo.js; the live one is `crest`, rising left to right). Each p keeps its bowl, the
+  i keeps its dot, the ends stay square. "flowstate" drops below the longest stroke.
 - All lengths are in em, so the lockup scales as one piece and works in both skins.

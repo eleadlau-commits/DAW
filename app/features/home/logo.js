@@ -25,9 +25,37 @@ export function logo(size = 40) {
   return el('span', { class: 'rp-logo rp-mark', style: `--ts:${size}px`, 'aria-hidden': 'true' }, glassR());
 }
 
-// The wordmark, with the descriptor under it unless `sub` is false.
-export function wordmark({ size = 30, sub = true } = {}) {
-  return el('span', { class: 'rp-logo rp-wordmark', style: `--ts:${size}px`, role: 'img', 'aria-label': sub ? 'Ripple: flowstate' : 'Ripple' },
-    el('span', { class: 'rp-wm-word', 'aria-hidden': 'true' }, glassR(), 'ipple'),
+// The four upright strokes of "ipple" are the level bars of a sound-wave symbol. Each preset gives
+// every stroke as [bottom, top] in em from the baseline (the type's own lengths are i [0, .527],
+// p down to -.181, l [0, .724]); a p keeps its bowl and only its descender is lengthened.
+export const WAVES = {
+  type: { i: [0, .527], p1: -.181, p2: -.181, l: [0, .724] },                  // plain type
+  soft: { i: [0, .527], p1: -.34, p2: -.181, l: [0, .86] },                    // a hint of a wave
+  wave: { i: [-.12, .527], p1: -.46, p2: -.26, l: [0, .98] },                  // low, deep, mid, high
+  crest: { i: [-.08, .527], p1: -.38, p2: -.54, l: [0, 1.02] },               // rising to the right, like a level meter
+};
+const STEM_X = .0699, STEM_W = .1242, P_DESC = -.181, DOT_GAP = .087, DOT_H = .11;
+
+const bar = (x, lo, hi, w = STEM_W) =>
+  el('span', { class: 'rp-bar', style: `left:${x}em;width:${w}em;bottom:${lo}em;height:${(hi - lo).toFixed(3)}em` });
+
+// One stroke letter: its glyph, with the stroke drawn as a bar of the chosen length.
+function stroke(ch, spec) {
+  if (ch === 'p') {
+    return el('span', { class: 'rp-st' }, el('span', { class: 'rp-an' },
+      spec < P_DESC ? bar(STEM_X, spec, P_DESC + .03) : null), ch);
+  }
+  const [lo, hi] = spec;
+  const parts = [bar(STEM_X, lo, hi)];
+  if (ch === 'i') parts.push(bar(STEM_X, hi + DOT_GAP, hi + DOT_GAP + DOT_H));
+  return el('span', { class: 'rp-st rp-st-bar' }, el('span', { class: 'rp-an' }, ...parts), el('span', { class: 'rp-gh' }, ch));
+}
+
+// The wordmark, with the descriptor under it unless `sub` is false. `wave` names a preset above.
+export function wordmark({ size = 30, sub = true, wave = 'type' } = {}) {
+  const w = WAVES[wave] || WAVES.type;
+  const drop = Math.max(0, -Math.min(w.p1, w.p2, w.i[0], w.l[0]) - .18);   // how far the strokes hang below the type
+  return el('span', { class: 'rp-logo rp-wordmark', style: `--ts:${size}px;--drop:${drop.toFixed(3)}em`, role: 'img', 'aria-label': sub ? 'Ripple: flowstate' : 'Ripple' },
+    el('span', { class: 'rp-wm-word', 'aria-hidden': 'true' }, glassR(), stroke('i', w.i), stroke('p', w.p1), stroke('p', w.p2), stroke('l', w.l), 'e'),
     sub ? el('span', { class: 'rp-wm-sub', 'aria-hidden': 'true' }, 'flowstate') : null);
 }

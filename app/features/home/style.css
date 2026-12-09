@@ -26,7 +26,12 @@
    size (1em = --ts), so the lockup scales as one piece. Colour is the text colour only. */
 .rp-logo { --pane-x: .02em; --pane-w: .36em; --shift: .07em; --edge: calc(var(--pane-x) + var(--pane-w));
   display: inline-flex; color: var(--text); font-size: var(--ts, 34px); line-height: 1; }
-.rp-wordmark { flex-direction: column; align-items: flex-start; gap: .1em; }
+.rp-wordmark { flex-direction: column; align-items: flex-start; gap: calc(.1em + var(--drop, 0em)); }
+/* The sound-wave strokes: bars drawn from the baseline (the anchor is a zero-size box on it). */
+.rp-st { position: relative; display: inline-block; }
+.rp-gh { color: transparent; }
+.rp-an { position: relative; display: inline-block; width: 0; height: 0; }
+.rp-bar { position: absolute; background: var(--text); }
 .rp-wm-word, .rp-mark { font-family: 'Ripple Mark', var(--font); font-weight: 560; font-stretch: 116%; letter-spacing: -.012em; white-space: nowrap; }
 /* The real R keeps its width but is drawn by ::before, hidden where the pane stands. */
 .rp-gr { position: relative; display: inline-block; color: transparent; }
