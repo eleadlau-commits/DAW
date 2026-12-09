@@ -21,8 +21,7 @@ export function makeRuler(room) {
   const head = el('div', { class: 'rp-head', hidden: true });
   const track = el('div', { class: 'rp-track', title: 'Drag to move the time scale · click to play from here · double-click to add a section' });
   const end = el('div', { class: 'rp-end', title: 'Drag to make the song longer or shorter' });
-  const label = el('div', { class: 'rp-rlabel' });
-  const node = el('div', { class: 'rp-ruler' }, track, ticks, marks, label, end, head);
+  const node = el('div', { class: 'rp-ruler' }, track, ticks, marks, end, head);
   let key = '';
   return {
     el: node, track, end, marks, head,
@@ -31,7 +30,6 @@ export function makeRuler(room) {
       const w = ruler.seconds * ruler.pps;
       node.style.width = `${w}px`;
       node.classList.toggle('sel', !!selected);
-      label.textContent = `${mmss(ruler.seconds)} · ${Math.round(ruler.angle * 10) / 10}°`;
       const k = `${ruler.seconds}:${ruler.pps}`;
       if (k !== key) {
         key = k;

@@ -37,23 +37,52 @@ export const ease = (x, to, rate, dt) => x + (to - x) * (1 - Math.exp(-rate * dt
 export const restFor = (pos, speed, n) => nearest(pos + speed * 0.22, n);
 
 // The angle a slat is turned from facing you, for its swing (0..1) and how far it is pulled out.
-export function slatAngle({ rest = 58, swing = 0, pulled = 0, open = 32, wide = 24 } = {}) {
+// Turned to the left (E, 2026-12-09): the left edge, with the title and the draft, is nearest you.
+export function slatAngle({ rest = 58, swing = 0, pulled = 0, open = 20, wide = 24 } = {}) {
   const a = rest - swing * wide;
   return a + (open - a) * pulled;
 }
 
 // How far a hovered pane slides out along its own face, as a CD comes out of a rack: a share of
-// the pane's width (lift 0..1).
-export const slideOut = (lift, width) => lift * width * 0.16;
+// the pane's width (lift 0..1). Negative: toward its near (left) edge, out from under its neighbour.
+export const slideOut = (lift, width) => -lift * width * 0.14;
+
+// The row runs along an arc: a pane `x` along the row from the middle sits at (x, z), bending away
+// from you toward the sides. Past the steepest part it carries straight on, so far panes never
+// swing back round.
+export function arc(x, radius) {
+  const most = 1.1;
+  const t = x / radius;
+  const c = Math.max(-most, Math.min(most, t));
+  const rest = (t - c) * radius; // beyond the bend: along the tangent
+  return {
+    x: radius * Math.sin(c) + rest * Math.cos(c),
+    z: -radius * (1 - Math.cos(c)) - Math.abs(rest) * Math.sin(Math.abs(c)),
+  };
+}
+
+// 0..1 between edges a and b, smoothly.
+export const smooth = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+
+// Pulling a pane, as a hand takes a CD from the rack: first it slides out along its own face,
+// leftward, from under its right-hand neighbour and over the panes before it; then it turns toward
+// you and settles in the middle. For pull 0..1: `along` (share of the pane's width, along its
+// face), `turn` (0..1 of the turn), `move` (0..1 of the way to the middle).
+export function pullPath(pull) {
+  const out = smooth(0, 0.55, pull);
+  const turn = smooth(0.25, 1, pull);
+  return { along: -0.5 * out * (1 - turn), turn, move: smooth(0.15, 1, pull) };
+}
 
 // The scroll bar: where the thumb sits (0..1) for a row position, and back.
 export const shareOf = (pos, n) => (n > 1 ? Math.max(0, Math.min(1, pos / (n - 1))) : 0);
 export const posOf = (share, n) => (n > 1 ? Math.max(0, Math.min(1, share)) * (n - 1) : 0);
 
-// The row parts around a pulled pane so it has room: panes after it slide right, before it left.
+// The row parts around a pulled pane: panes after it slide right so it comes out from under them;
+// panes before it step left once it has passed over them, so no title sits under its glass.
 export function parting(i, at, pulled, width) {
   if (at == null || !pulled || i === at) return 0;
-  return (i > at ? width * 0.62 : -width * 0.3) * pulled;
+  return (i > at ? width * 0.55 : -width * 0.3) * pulled;
 }
 
 // The space between slats for a density 0 (airy) .. 1 (packed) and a pane width.
