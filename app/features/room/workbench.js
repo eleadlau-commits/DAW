@@ -152,6 +152,8 @@ export class Workbench {
         icon(p.icon), el('span', {}, p.title),
         el('i', { class: 'wb-tx', title: `Close ${p.title}`, role: 'button', 'aria-label': `Close ${p.title}` }));
       tab.addEventListener('pointerdown', (e) => this.dragTab(e, G, id, tab));
+      // On a phone tabs aren't dragged: a tap picks the tab, or closes it on its close mark.
+      tab.addEventListener('click', (e) => { if (!this.phone) return; if (e.target.closest('.wb-tx')) this.removePanel(G, id); else G.active = id; this.changed(); });
       // Middle-click closes a tab, as in a browser.
       tab.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); this.removePanel(G, id); this.changed(); } });
       return tab;

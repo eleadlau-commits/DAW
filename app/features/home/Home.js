@@ -150,14 +150,15 @@ export default class Home extends Feature {
     this.floorPath.setAttribute('d', `M${pts.join('L')}`);
   }
 
-  // The panes in order, from the left: Add a song, Unsorted, then the songs (most recently worked
-  // on first, so a new song stands right beside Add a song).
+  // The panes in order, from the left: Unsorted, the songs in the order they were made (so the
+  // row stays put while you work, and a new song stands at the right end), then Add a song.
   list() {
     const q = this.query;
-    const songs = this.m.rooms().filter((r) => !q || r.title.toLowerCase().includes(q) || this.m.items(r.id).some((i) => (i.text || '').toLowerCase().includes(q)));
+    const songs = this.m.rooms().slice().sort((a, b) => (a.created || 0) - (b.created || 0)).filter((r) => !q || r.title.toLowerCase().includes(q) || this.m.items(r.id).some((i) => (i.text || '').toLowerCase().includes(q)));
     const out = [];
-    if (!q) out.push({ type: 'new' }, { type: 'unsorted', room: this.m.unsorted() });
+    if (!q) out.push({ type: 'unsorted', room: this.m.unsorted() });
     for (const r of songs) out.push({ type: 'song', room: r });
+    if (!q) out.push({ type: 'new' });
     return out;
   }
 
@@ -179,10 +180,10 @@ export default class Home extends Feature {
     if (!this.query) {
       const want = was || this.storage.get('front', null);
       const i = this.panes.findIndex((p) => this.key_(p) === want);
-      if (!this.drawn) { this.pos = this.target = i >= 0 ? i : Math.min(2, this.panes.length - 1); }
+      if (!this.drawn) { this.pos = this.target = i >= 0 ? i : Math.max(0, this.panes.length - (this.query ? 1 : 2)); } // the newest song
       else if (i >= 0) this.target = i;
     }
-    if (!this.query && !this.m.rooms().length) this.target = this.pos = 0; // nothing yet: face Add a song
+    if (!this.query && !this.m.rooms().length) this.target = this.pos = this.panes.length - 1; // nothing yet: face Add a song
     this.target = within(this.target, this.panes.length);
     this.pulled = keepPulled ? this.panes.findIndex((p) => this.key_(p) === keepPulled) : null;
     if (this.pulled === -1) this.pulled = null;
@@ -200,7 +201,7 @@ export default class Home extends Feature {
     if (p.type === 'new') {
       return el('div', { class: 'hm-pane t-new', 'data-i': i },
         el('div', { class: 'hm-glass' },
-          el('div', { class: 'hm-addin' }, el('span', { class: 'hm-plus' }, icon('plus')), el('b', {}, 'Add a song'), el('small', {}, 'The start of the row'))));
+          el('div', { class: 'hm-addin' }, el('span', { class: 'hm-plus' }, icon('plus')), el('b', {}, 'Add a song'), el('small', {}, 'The end of the row'))));
     }
     const room = p.room;
     const items = this.m.items(room.id).filter((x) => !x.binned);
@@ -277,7 +278,7 @@ export default class Home extends Feature {
     if (k === this.infoKey) return;
     this.infoKey = k;
     let parts = [];
-    if (p?.type === 'new') parts = [el('b', {}, 'Add a song'), el('span', {}, 'Click the first pane, or press Enter')];
+    if (p?.type === 'new') parts = [el('b', {}, 'Add a song'), el('span', {}, 'Click the last pane, or press Enter')];
     else if (p?.type === 'unsorted') { const n = this.m.items(p.room.id).length; parts = [el('b', {}, 'Unsorted'), el('span', {}, `${n} loose idea${n === 1 ? '' : 's'}`)]; }
     else if (p) {
       const room = p.room; const method = this.m.method(room.method);

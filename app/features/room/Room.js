@@ -112,7 +112,9 @@ export default class Room extends Feature {
     this.titleEl = el('input', { class: 'rp-title', id: 'rp-title', value: room.title, 'aria-label': 'Song title', maxlength: '120',
       onchange: (e) => this.m.renameRoom(id, e.target.value), onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
     this.timeEl = el('span', { class: 'rp-time' }, '0:00');
-    this.playBtn = el('button', { type: 'button', class: 'rp-play', title: 'Play the song (Space)', 'aria-label': 'Play the song', onclick: () => this.playSong() }, icon('play'));
+    // The top bar's play plays the song's draft (its finished track), as the pane's play mark does
+    // on Home; grey while the song has no draft.
+    this.playBtn = el('button', { type: 'button', class: 'rp-play', title: 'Play the draft', 'aria-label': 'Play the draft', onclick: () => this.playFinished() }, icon('play'));
     this.tools = {
       select: b('select', 'Select, move and turn (V): drag the round handle above a selection to turn it', () => this.setTool('select')),
       hand: b('hand', 'Pan the canvas (H, or hold Space)', () => this.setTool('hand')),
@@ -192,6 +194,18 @@ export default class Room extends Feature {
     this.stage.append(this.fab);
     this.node = el('div', { class: `rp-room${this.panelOpen ? '' : ' no-panel'}` }, this.top, this.left, el('div', { class: 'rp-main' }, this.stage, this.wb.bottom), this.panel, this.wb.floats);
     this.wb.host = this.node;
+    this.node.addEventListener('pointerdown', (e) => { if (e.target.closest?.('.wb-right, .wb-bottom, .wb-floats, .wb-fly')) this.pressing = true; }, true);
+    const released = () => {
+      if (!this.pressing) return;
+      this.pressing = false;
+      if (!this.drawLater) return;
+      const only = this.pendingDraw;
+      this.drawLater = false; this.pendingDraw = undefined;
+      setTimeout(() => this.drawPanels(only), 0); // after the click
+    };
+    document.addEventListener('pointerup', released, true);
+    document.addEventListener('pointercancel', released, true);
+    if (this.phone) this.swipeSheet();
     new ResizeObserver(() => this.room && this.wb.isOpen('timeline') && this.wb.draw(['timeline'])).observe(this.wb.bottom);
     this.rotate = new RotateTool(this);
     this.resizeObs = new ResizeObserver(() => this.rotate?.position());
@@ -373,6 +387,15 @@ export default class Room extends Feature {
   // Redraws the docked panels (or only those named).
   drawPanels(only = null) {
     if (!this.cur) return;
+    // Never rebuild a panel while a finger or the mouse is pressing in one: the button under it
+    // would be swapped for a new one and the press lost (the "takes a few presses" bug). The
+    // redraw waits until the press has ended and its click has landed.
+    if (this.pressing) {
+      const prev = this.pendingDraw;
+      this.pendingDraw = !this.drawLater ? only : prev === null || only === null ? null : [...new Set([...prev, ...only])];
+      this.drawLater = true;
+      return;
+    }
     setFolds(this, () => this.drawPanels());
     this.panelHint = () => this.wb.draw(['comments']);
     this.wb.draw(only);
@@ -513,9 +536,18 @@ export default class Room extends Feature {
     if (!room) return;
     const ruler = this.rulerNow();
     const songMode = s.mode === 'song' && s.roomId === room.id;
-    this.playBtn.replaceChildren(icon(songMode && s.playing ? 'pause' : 'play'));
-    this.playBtn.classList.toggle('on', songMode && s.playing);
     const finMode = s.key === `finished:${room.id}`;
+    const draftOn = finMode && !!s.playing;
+    const hasDraft = !!room.finished;
+    const look = `${hasDraft}:${draftOn}`;
+    if (this.playBtn.dataset.look !== look) {
+      this.playBtn.dataset.look = look;
+      this.playBtn.disabled = !hasDraft;
+      this.playBtn.replaceChildren(icon(draftOn ? 'pause' : 'play'));
+      this.playBtn.classList.toggle('on', draftOn);
+      const tip = !hasDraft ? 'No draft yet: add a finished track in Properties' : draftOn ? 'Pause the draft' : 'Play the draft';
+      this.playBtn.title = tip; this.playBtn.setAttribute('aria-label', tip);
+    }
     this.timeEl.textContent = songMode || finMode || (s.mode === 'rec' && s.roomId === room.id) ? mmss(s.t) : '0:00';
     // Play buttons in the panels (takes, the finished track) follow along without a redraw.
     for (const b of this.node.querySelectorAll('[data-play]')) {
@@ -568,8 +600,39 @@ export default class Room extends Feature {
     this.rotate.follow(this.cur.sel); // the turn handle belongs to the selection tool
   }
 
-  togglePanel() {
-    this.panelOpen = !this.panelOpen;
+  // On a phone the panels are a sheet: swipe it down from its top to put it away.
+  swipeSheet() {
+    const sheet = this.panel;
+    let pull = null;
+    sheet.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      const top = sheet.getBoundingClientRect().top;
+      const body = e.target.closest?.('.wb-body');
+      const atTop = t.clientY - top < 90 || (body && body.scrollTop <= 0 && !e.target.closest('input, textarea, select, [contenteditable]'));
+      pull = atTop && this.panelOpen ? { y: t.clientY, x: t.clientX, dy: 0, down: null } : null;
+    }, { passive: true });
+    sheet.addEventListener('touchmove', (e) => {
+      if (!pull) return;
+      const t = e.touches[0];
+      pull.dy = t.clientY - pull.y;
+      const dx = t.clientX - pull.x;
+      if (pull.down === null && Math.hypot(dx, pull.dy) > 10) pull.down = pull.dy > 0 && pull.dy > Math.abs(dx);
+      if (!pull.down) return;
+      sheet.style.transition = 'none';
+      sheet.style.transform = `translateY(${Math.max(0, pull.dy)}px)`;
+    }, { passive: true });
+    const end = () => {
+      const p = pull; pull = null;
+      sheet.style.transition = ''; sheet.style.transform = '';
+      if (p?.down && p.dy > 80) this.togglePanel(false);
+    };
+    sheet.addEventListener('touchend', end);
+    sheet.addEventListener('touchcancel', end);
+  }
+
+  togglePanel(open = !this.panelOpen) {
+    if (open === this.panelOpen) return;
+    this.panelOpen = open;
     if (!this.phone) this.storage.set('panel', this.panelOpen);
     this.node.classList.toggle('no-panel', !this.panelOpen);
   }
@@ -718,6 +781,14 @@ export default class Room extends Feature {
     const c = () => this.cur;
     part.play.addEventListener('click', () => {
       this.playRec(id);
+    });
+    part.fold.addEventListener('click', () => {
+      const item = this.m.item(id);
+      if (!item) return;
+      const now = stripLook(this.room, item);
+      const want = now === 'line' ? 'wave' : 'line';
+      // Back to the song's default when that is what is wanted, so the song-wide choice still holds.
+      this.m.updateItem(id, { look: want === (this.room?.stripLook || 'wave') ? undefined : want });
     });
     part.takes.addEventListener('click', () => {
       const item = this.m.item(id);
