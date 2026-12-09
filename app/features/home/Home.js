@@ -14,7 +14,7 @@
 // stand (0 to 1).
 
 import { Feature, ui, time } from 'folio';
-import { logShare, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf } from './blinds.js';
+import { logShare, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf, arc, pullPath } from './blinds.js';
 import { wordmark } from './logo.js';
 
 const { el } = ui;
@@ -176,7 +176,7 @@ export default class Home extends Feature {
     const len = this.m.length(room.id);
     const f = room.finished;
 
-    // Right edge: the song's length as a line (log scale), with a triangle on top that plays the
+    // Left edge, beside the title: the song's length as a line (log scale), with a triangle on top that plays the
     // latest draft. That is all the play control is: the simplest mark that says "play".
     let play = null;
     if (!unsorted && f) {
@@ -294,27 +294,37 @@ export default class Home extends Feature {
     const gap = gapFor(this.storage.get('density', 0.5), PW);
     const at = this.pulled;
     const P = at != null ? this.slats[at]?.pull || 0 : 0;
-    // The row sits a little left of centre so a pulled pane lands in the middle.
-    const base = -PW * 0.22;
+    // The front pane stands a little right of the middle; pulled, it comes left, over the others,
+    // to the middle.
+    const base = PW * 0.14;
+    const R = Math.max(W * 0.5, PW * 1.5);
     const n = this.slats.length;
     for (const [i, s] of this.slats.entries()) {
       const d = i - this.pos;
-      const a = slatAngle({ pulled: s.pull });
-      let x = d * gap + base + parting(i, at, P, PW);
-      if (i === at) x = x * (1 - s.pull) + (-PW * 0.12) * s.pull;
-      const z = s.pull * PW * 0.34;
+      const path = pullPath(s.pull);
+      const a = slatAngle({ pulled: path.turn });
+      const place = arc(d * gap + parting(i, at, P, PW), R);
+      let x = place.x + base;
+      let z = place.z;
+      if (i === at) {
+        x = x * (1 - path.move);
+        z = z * (1 - path.move) + PW * 0.3 * path.move;
+      }
       const off = Math.abs(x) > W / 2 + PW * 1.2;
       if (off !== s.off) { s.node.style.visibility = off ? 'hidden' : ''; s.off = off; }
       if (off) continue;
-      // Hovered, the pane slides out along its own face (after the turn), toward you.
-      const out = slideOut(s.lift * (1 - s.pull), PW);
-      const t = `perspective(${PERSPECTIVE}px) translate3d(${x.toFixed(1)}px, ${(-s.pull * 30).toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${(-a).toFixed(2)}deg) translateX(${out.toFixed(1)}px)`;
+      // Hovered, the pane slides a little out along its own face toward you; pulled, further.
+      const out = slideOut(s.lift * (1 - s.pull), PW) + path.along * PW;
+      const t = `perspective(${PERSPECTIVE}px) translate3d(${x.toFixed(1)}px, ${(-path.move * 24).toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${a.toFixed(2)}deg) translateX(${out.toFixed(1)}px)`;
       if (t !== s.t) { s.node.style.transform = t; s.t = t; }
       // Nearer the edges of the window the glass hazes, as depth does in a photograph. Set as the
       // pane's own opacity (one composited value), not a variable every child would restyle on.
       const op = ((1 - Math.min(0.55, Math.max(0, (Math.abs(x) - PW * 0.4) / W))) * s.shown).toFixed(3);
       if (op !== s.op) { s.node.style.opacity = op; s.op = op; }
-      const zi = String(i === at && s.pull > 0.02 ? 5000 : n - i);
+      // Each pane's near left edge stands in front of the far right edge of the one before, so later
+      // panes are drawn over earlier ones. A pulled pane goes on top only once it has slid out from
+      // under its neighbour, so nothing jumps.
+      const zi = String(i === at && s.pull > 0.3 ? 5000 : i + 1);
       if (zi !== s.zi) { s.node.style.zIndex = zi; s.zi = zi; }
     }
     if (this.thumb) {

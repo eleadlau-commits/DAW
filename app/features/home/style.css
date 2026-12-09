@@ -98,8 +98,8 @@ html[data-skin="panes"] {
 .hm-pane.tinted .hm-name { color: color-mix(in srgb, var(--tint) 50%, var(--text)); }
 .hm-pane.t-unsorted .hm-name { color: var(--muted); }
 
-/* Length and the draft: a line on the right edge with a triangle on top. */
-.hm-pin { position: absolute; right: 16px; top: 180px; bottom: 26px; width: 24px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; }
+/* Length and the draft: a line on the left edge, beside the title, with a triangle on top. */
+.hm-pin { position: absolute; left: 40px; top: 180px; bottom: 26px; width: 24px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; }
 .hm-line { position: relative; width: 1.5px; height: var(--h); background: linear-gradient(0deg, rgba(42, 48, 55, .08), rgba(42, 48, 55, .5)); transition: background .3s; }
 .hm-pane.tinted .hm-line { background: linear-gradient(0deg, color-mix(in srgb, var(--tint) 15%, transparent), var(--tint)); }
 .hm-pin small { font-size: 10px; letter-spacing: .08em; color: var(--muted); writing-mode: vertical-rl; transform: rotate(180deg); }
@@ -110,7 +110,7 @@ html[data-skin="panes"] {
 .hm-play.on::before { clip-path: polygon(0 0, 35% 0, 35% 100%, 0 100%, 0 0, 65% 0, 100% 0, 100% 100%, 65% 100%, 65% 0); }
 
 /* The face: only on a pulled pane. Its parts arrive one after another. */
-.hm-face { position: absolute; left: 46px; right: 52px; top: 150px; bottom: 30px; display: flex; flex-direction: column; gap: 18px; pointer-events: none; }
+.hm-face { position: absolute; left: 80px; right: 22px; top: 150px; bottom: 30px; display: flex; flex-direction: column; gap: 18px; pointer-events: none; }
 /* Every pane shows what is on it faintly, like writing seen through glass; pulled out, it reads
    clearly and its controls appear. */
 .hm-face > * { opacity: .3; transition: opacity .3s ease, transform .35s var(--spring); }
@@ -196,7 +196,7 @@ html[data-skin="panes"] {
   .hm-top { flex-wrap: wrap; padding: 12px 14px; }
   .hm-find { order: 3; width: 100%; margin: 0; }
   .hm-brand { margin-left: auto; }
-  .hm-face { left: 40px; right: 44px; }
+  .hm-face { left: 72px; right: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hm-face > *, .hm-info-line { transition: none !important; animation: none !important; }

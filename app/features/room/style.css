@@ -10,7 +10,7 @@
 }
 .rp-room.no-panel { grid-template-columns: var(--left) minmax(0, 1fr) 0; }
 .rp-room.no-panel .rp-panel { opacity: 0; pointer-events: none; width: 0; overflow: hidden; }
-.rp-room button { font: inherit; color: inherit; }
+:where(.rp-room) button { font: inherit; color: inherit; } /* low weight, so a button's own size wins */
 .rp-room svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 /* ---- Left strip ---- */

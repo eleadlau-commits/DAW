@@ -189,7 +189,7 @@ export default class Room extends Feature {
     this.stage.append(this.fab);
     this.node = el('div', { class: `rp-room${this.panelOpen ? '' : ' no-panel'}` }, this.left, el('div', { class: 'rp-main' }, this.top, this.stage, this.wb.bottom), this.panel, this.wb.floats);
     this.wb.host = this.node;
-    new ResizeObserver(() => this.wb.isOpen('timeline') && this.wb.draw(['timeline'])).observe(this.wb.bottom);
+    new ResizeObserver(() => this.room && this.wb.isOpen('timeline') && this.wb.draw(['timeline'])).observe(this.wb.bottom);
     this.rotate = new RotateTool(this);
     this.resizeObs = new ResizeObserver(() => this.rotate?.position());
     this.resizeObs.observe(this.stage);
@@ -378,7 +378,7 @@ export default class Room extends Feature {
   renderDockPanel(id, body) {
     const fn = { props: propertiesPanel, transform: transformPanel, look: appearancePanel, objects: objectsPanel, clayers: commentLayersPanel, comments: commentsListPanel,
       versions: versionsPanel, history: historyPanel, anchors: anchorsPanel, timeline: timelinePanel }[id];
-    return fn ? fn(this, body) : null;
+    return fn && this.room ? fn(this, body) : null;
   }
 
   // The Window menu, as in an editor: show or hide each panel, or reset them.

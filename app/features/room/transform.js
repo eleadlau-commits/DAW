@@ -36,8 +36,7 @@ export function transformPanel(R) {
   const turn = (angle, set) => el('div', { class: 'tf-turns' },
     btn('', () => set(angle - 90), { ic: 'rotate', cls: 'tf-ccw', title: 'Turn 90° left' }),
     btn('', () => set(angle + 90), { ic: 'rotate', title: 'Turn 90° right' }),
-    btn('Level', () => set(0), { title: 'Back to 0°' }),
-    btn('Rotate tool', () => R.setTool('rotate'), { ic: 'rotate', title: 'Turn it by hand to any angle (R)' }));
+    btn('Level', () => set(0), { title: 'Back to 0°' }));
 
   if (sel?.type === 'item') {
     const item = m.item(sel.id);
@@ -56,18 +55,16 @@ export function transformPanel(R) {
     }
     if (item.anchor && item.kind !== 'memo' && item.kind !== 'picture') {
       const p = part?.pos || { x: item.x, y: item.y };
-      out.push(section('Position', grid(cell('X', p.x, () => {}, { disabled: true }), cell('Y', p.y, () => {}, { disabled: true }),
-        cell('W', item.w || (item.kind === 'lyrics' ? 260 : 220), (w) => m.updateItem(item.id, { w: Math.max(120, Math.min(640, Math.round(w))) }), { title: 'Width' }),
-        cell('°', angle, () => {}, { disabled: true })),
-      el('p', { class: 'pn-note' }, 'Hung on a moment: it moves and turns with what it hangs on. Let go of it in Properties to place it freely.')));
+      // Only what can be changed here: where it sits and how it turns belong to what it hangs on.
+      out.push(section('Size', grid(cell('W', item.w || (item.kind === 'lyrics' ? 260 : 220), (w) => m.updateItem(item.id, { w: Math.max(120, Math.min(640, Math.round(w))) }), { title: 'Width' }))),
+        el('p', { class: 'pn-note pn-pad' }, 'Hung on a moment, it moves and turns with what it hangs on. Change that in Anchors.'));
       return out;
     }
     const wMax = item.kind === 'picture' ? 900 : 640;
     const defW = item.kind === 'lyrics' ? 260 : 220;
     out.push(section('Position',
       grid(cell('X', item.x, (x) => m.updateItem(item.id, { x: Math.round(x) })), cell('Y', item.y, (y) => m.updateItem(item.id, { y: Math.round(y) })),
-        item.kind === 'memo' ? cell('Len', item.seconds || 0, () => {}, { disabled: true, title: 'Length comes from the recording' })
-          : cell('W', item.w || defW, (w) => m.updateItem(item.id, { w: Math.max(120, Math.min(wMax, Math.round(w))) }), { title: 'Width', step: 10 }),
+        item.kind === 'memo' ? null : cell('W', item.w || defW, (w) => m.updateItem(item.id, { w: Math.max(120, Math.min(wMax, Math.round(w))) }), { title: 'Width', step: 10 }),
         cell('°', angle, setAngle, { unit: '°', title: 'Angle' }))));
     out.push(section('Rotate', turn(angle, setAngle)));
     if (item.kind === 'memo') {
