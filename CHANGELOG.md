@@ -4,6 +4,9 @@ Every version of Ripple, newest first. The app shows the same list from the vers
 (app/features/home/changes.js). Each merged change raises `version` in app/app.json and adds an entry
 to both. Release tags are `v<version>`; CI's `build-N` tags count builds.
 
+## 0.15.0 (2026-12-09)
+- Edit Home: press Edit beside the search to arrange the songs. Bring a song to the front and move it left or right (Alt+arrow keys work too), rename it in place, or delete it (it asks first). The order is kept; Unsorted stays first and Add a song last. Press Done (or Enter or Esc) to finish.
+
 ## 0.14.2 (2026-12-09)
 - The logo's "Flowstate" line is now the size and spacing of the approved design: larger and closer, running to the wordmark's centre line, with the long p ending level with it.
 

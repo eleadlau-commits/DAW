@@ -255,3 +255,26 @@ html[data-skin="panes"] :is(.menu-drawer, dialog) :is(input:not([type="range"]):
 html[data-skin="panes"] .seg { background: rgba(255, 255, 255, .3); border-color: rgba(42, 48, 55, .08); }
 html[data-skin="panes"] .seg button[aria-selected="true"] { background: rgba(255, 255, 255, .75); }
 html[data-skin="panes"] .settings-section + .settings-section { border-color: rgba(42, 48, 55, .07); }
+
+/* ---- Edit Home: reorder, rename, delete ---- */
+.hm-edit { height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid rgba(42, 48, 55, .14); background: rgba(255, 255, 255, .5); color: var(--text-2); font: 500 12.5px var(--font); letter-spacing: .04em; cursor: pointer; }
+.hm-edit:hover { background: rgba(255, 255, 255, .85); color: var(--text); }
+.hm.editing .hm-edit { background: var(--text); color: #fff; border-color: var(--text); }
+.hm.editing .hm-info { pointer-events: auto; height: 74px; bottom: 26px; width: min(680px, 94vw); }
+.hm-editbar { gap: 6px; }
+.hm-erow { display: flex; align-items: center; gap: 8px; }
+.hm-eb { height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid rgba(42, 48, 55, .14); background: rgba(255, 255, 255, .7); color: var(--text); font: 500 12px var(--font); cursor: pointer; white-space: nowrap; }
+.hm-eb:hover:not(:disabled) { background: #fff; }
+.hm-eb:disabled { opacity: .35; cursor: default; }
+.hm-eb.del { color: #a2463c; }
+.hm-ename { width: 220px; height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid rgba(42, 48, 55, .2); background: rgba(255, 255, 255, .9); color: var(--text); font: 500 13px var(--font); text-align: center; letter-spacing: .12em; text-transform: uppercase; }
+.hm-ename:focus { outline: none; border-color: rgba(42, 48, 55, .45); text-transform: none; letter-spacing: 0; }
+.hm.editing .hm-pane .hm-glass { outline: 1px dashed rgba(42, 48, 55, .22); outline-offset: -1px; }
+.hm-confirm-body p { margin: 0 0 16px; color: var(--text-2); line-height: 1.5; }
+.hm-confirm-row { display: flex; justify-content: flex-end; gap: 8px; }
+dialog .hm-confirm-row .btn.danger { background: #a2463c !important; color: #fff !important; border-color: #a2463c !important; }
+@media (max-width: 680px) {
+  .hm-erow { flex-wrap: wrap; justify-content: center; }
+  .hm-ename { width: 100%; order: -1; }
+  .hm.editing .hm-info { height: auto; }
+}

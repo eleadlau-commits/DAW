@@ -15,6 +15,7 @@ blind, all turned to the left: each pane's left edge, with its title and its dra
   (that is how they overlap at this angle), so nothing jumps to the front. A second click opens the
   room: the pane grows to fill the window and the room appears through it. Esc, or a click on empty
   space, puts it back.
+- **Edit.** The Edit button beside the search arranges Home: the front song can be moved left or right (Alt+←/→), renamed in place, or deleted after a confirm. The order is saved ('order'); songs not in it follow in the order they were made. In Edit a click only brings a pane to the front.
 - **The ends.** Unsorted is first, then the songs in the order they were made (newest on the right), and the last pane is **Add a song**. Nothing stands past either
   end. There is no separate New song button.
 - **On a pane.** The title runs down the left edge. Beside it, a line shows the song's

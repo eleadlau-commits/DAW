@@ -3,6 +3,8 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
+  { v: '0.15.0', date: '2026-12-09', notes: [
+    'Edit Home: press Edit beside the search to arrange the songs. Bring a song to the front and move it left or right (Alt+arrow keys work too), rename it in place, or delete it (it asks first). The order is kept; Unsorted stays first and Add a song last. Press Done (or Enter or Esc) to finish.'] },
   { v: '0.14.2', date: '2026-12-09', notes: [
     'The logo\'s "Flowstate" line is now the size and spacing of the approved design: larger and closer, running to the wordmark\'s centre line, with the long p ending level with it.'] },
   { v: '0.14.1', date: '2026-12-09', notes: [
