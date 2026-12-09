@@ -69,7 +69,7 @@ function songPanel(R, room) {
   const playingF = s?.mode === 'media' && s.key === `finished:${id}` && s.playing;
   body.push(section('Finished track',
     f ? el('div', { class: 'pn-final' },
-      el('button', { type: 'button', class: `pn-play${playingF ? ' on' : ''}`, 'aria-label': 'Play the finished track', onclick: () => (playingF ? R.player.pause() : R.player.playMedia(f.media, 0, `finished:${id}`)) }, icon(playingF ? 'pause' : 'play')),
+      el('button', { type: 'button', class: `pn-play${playingF ? ' on' : ''}`, 'data-play': `finished:${id}`, 'aria-label': 'Play or pause the finished track', onclick: () => R.playFinished() }, icon(playingF ? 'pause' : 'play')),
       el('div', {}, el('b', {}, f.name), el('small', {}, f.seconds ? mmss(f.seconds) : '')),
       iconBtn('trash', 'Remove the finished track (the recording it came from stays)', () => m.setFinished(id, null)))
       : el('p', { class: 'pn-note' }, 'The draft the song is heading for. The play head on this song\'s pane plays it.'),
@@ -149,14 +149,35 @@ function itemPanel(R, item) {
   else if (item.kind === 'picture') body.push(...pictureParts(R, item));
   else body.push(...textParts(R, item));
   body.push(section('Tags', tagEditor(R, room, item)));
+  const send = sendToField(R, item);
+  if (send) body.push(section('Send to', send));
   body.push(section(null, row(btn('Delete', () => R.removeSelected(), { ic: 'trash', cls: 'danger' }))));
   return { head, body };
+}
+
+// The other songs an item can move to (Unsorted first). Also used by the item's right-click menu.
+export function sendTargets(R) {
+  const room = R.room;
+  return [R.m.unsorted(), ...R.m.rooms()].filter((r) => r && r.id !== room?.id);
+}
+
+export function sendTo(R, itemId, roomId) {
+  const to = R.m.room(roomId);
+  R.m.moveToRoom(itemId, roomId);
+  R.select(null);
+  R.toast(`Sent to ${to?.kind === 'unsorted' ? 'Unsorted' : to?.title || 'the other song'}. Undo is in that room now.`);
+}
+
+function sendToField(R, item) {
+  const others = sendTargets(R);
+  if (!others.length) return null;
+  return el('select', { class: 'pn-input', 'aria-label': 'Send to another song', onchange: (e) => { if (e.target.value) sendTo(R, item.id, e.target.value); } },
+    el('option', { value: '' }, 'Move it to another song…'), others.map((r) => el('option', { value: r.id }, r.kind === 'unsorted' ? 'Unsorted' : r.title)));
 }
 
 export function lifeParts(R, item) {
   const m = R.m;
   const room = R.room;
-  const others = [m.unsorted(), ...m.rooms()].filter((r) => r && r.id !== room.id);
   const grow = (kind, label) => btn(label, async () => {
     const pos = R.cur.parts.get(item.id)?.pos || { x: item.x, y: item.y };
     const child = await m.addItem(room.id, { kind, from: item.id, text: kind === item.kind ? item.text : '', x: Math.round(pos.x + 40), y: Math.round(pos.y + 160) });
@@ -165,8 +186,6 @@ export function lifeParts(R, item) {
   return el('div', { class: 'pn-stack' },
     el('div', { class: 'pn-sub' }, 'Grow from it'),
     row(grow('lyrics', 'Lyrics'), grow('words', 'Note')),
-    others.length ? field('Send to', el('select', { class: 'pn-input', onchange: (e) => { if (!e.target.value) return; m.moveToRoom(item.id, e.target.value); R.select(null); R.toast('Sent. Undo is in the other room now.'); } },
-      el('option', { value: '' }, 'Another song…'), others.map((r) => el('option', { value: r.id }, r.kind === 'unsorted' ? 'Unsorted' : r.title)))) : null,
     row(btn(item.binned ? 'Take out of the bin' : 'Put in the bin', () => m.bin(item.id, !item.binned), { ic: 'bin' })));
 }
 
@@ -180,7 +199,7 @@ export function takesParts(R, item) {
   const playingTake = s?.mode === 'rec' && s.itemId === item.id && s.playing ? s.takeId : null;
   const takes = item.takes.slice().reverse().map((t) => el('div', { class: `pn-take${t.id === item.active ? ' on' : ''}` },
     el('button', { type: 'button', class: 'pn-star', title: t.id === item.active ? 'The take in use' : 'Use this take', 'aria-label': 'Use this take', onclick: () => m.chooseTake(item.id, t.id) }, icon(t.id === item.active ? 'starOn' : 'star')),
-    el('button', { type: 'button', class: `pn-play sm${playingTake === t.id ? ' on' : ''}`, 'aria-label': `Play ${t.name}`, onclick: () => (playingTake === t.id ? R.player.pause() : R.player.playRecording(item.id, 0, t.id)) }, icon(playingTake === t.id ? 'pause' : 'play')),
+    el('button', { type: 'button', class: `pn-play sm${playingTake === t.id ? ' on' : ''}`, 'data-play': `rec:${item.id}:${t.id}`, 'aria-label': `Play or pause ${t.name}`, onclick: () => R.playRec(item.id, t.id) }, icon(playingTake === t.id ? 'pause' : 'play')),
     el('input', { class: 'pn-input pn-tname', value: t.name, 'aria-label': 'Take name', onchange: (e) => m.renameTake(item.id, t.id, e.target.value) }),
     el('small', {}, t.seconds ? mmss(t.seconds) : ''),
     iconBtn('trash', 'Delete this take', () => { m.removeTake(item.id, t.id); R.toast(`${t.name} deleted. Ctrl+Z brings it back.`); })));

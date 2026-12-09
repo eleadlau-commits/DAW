@@ -90,7 +90,9 @@ html[data-skin="panes"] {
 .hm-pane.tinted { --edge: var(--tint); } /* a coloured song: its own colour */
 .hm-pane.tinted .hm-glass { background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 30%, rgba(255, 255, 255, .5)), color-mix(in srgb, var(--tint) 14%, rgba(255, 255, 255, .14)) 14%, color-mix(in srgb, var(--tint) 10%, rgba(255, 255, 255, .1)) 60%, color-mix(in srgb, var(--tint) 18%, rgba(255, 255, 255, .22))); }
 /* Pulled out, the sheet frosts so what is written on it reads clearly. */
-.hm-pane.pulled .hm-glass { background: var(--frost); backdrop-filter: blur(18px) saturate(1.15); box-shadow: var(--glass-rim), 0 40px 90px -30px rgba(42, 48, 55, .28); }
+/* The chosen song glows white around its edge, so it is clear which one is out. */
+.hm-pane.pulled .hm-glass { background: var(--frost); backdrop-filter: blur(18px) saturate(1.15);
+  box-shadow: var(--glass-rim), 0 0 0 1px rgba(255, 255, 255, .95), 0 0 26px 4px rgba(255, 255, 255, .9), 0 0 70px 14px rgba(255, 255, 255, .55), 0 40px 90px -30px rgba(42, 48, 55, .28); }
 .hm-pane.pulled.tinted .hm-glass { background: color-mix(in srgb, var(--tint) 14%, var(--frost)); }
 
 /* The title, down the left edge, always readable. */

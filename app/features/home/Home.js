@@ -68,7 +68,7 @@ export default class Home extends Feature {
     this.scene = el('div', { class: 'hm-scene', 'data-own-swipe': '' }, this.floorSvg(), this.row);
     this.info = el('div', { class: 'hm-info', 'aria-live': 'polite' });
     const nav = (dir, label) => el('button', { type: 'button', class: `hm-nav hm-${dir < 0 ? 'prev' : 'next'}`, 'aria-label': label, title: label,
-      onclick: () => this.go(nearest(this.target, this.panes.length) + dir) });
+      onclick: () => this.step(dir) });
     this.root = el('div', { class: 'hm' },
       el('header', { class: 'hm-top' },
         el('div', { class: 'hm-acts' },
@@ -150,14 +150,14 @@ export default class Home extends Feature {
     this.floorPath.setAttribute('d', `M${pts.join('L')}`);
   }
 
-  // The panes in order: Unsorted, the songs (most recently worked on first), then Add a song.
+  // The panes in order, from the left: Add a song, Unsorted, then the songs (most recently worked
+  // on first, so a new song stands right beside Add a song).
   list() {
     const q = this.query;
     const songs = this.m.rooms().filter((r) => !q || r.title.toLowerCase().includes(q) || this.m.items(r.id).some((i) => (i.text || '').toLowerCase().includes(q)));
     const out = [];
-    if (!q) out.push({ type: 'unsorted', room: this.m.unsorted() });
+    if (!q) out.push({ type: 'new' }, { type: 'unsorted', room: this.m.unsorted() });
     for (const r of songs) out.push({ type: 'song', room: r });
-    if (!q) out.push({ type: 'new' });
     return out;
   }
 
@@ -179,10 +179,10 @@ export default class Home extends Feature {
     if (!this.query) {
       const want = was || this.storage.get('front', null);
       const i = this.panes.findIndex((p) => this.key_(p) === want);
-      if (!this.drawn) { this.pos = this.target = i >= 0 ? i : Math.min(1, this.panes.length - 1); }
+      if (!this.drawn) { this.pos = this.target = i >= 0 ? i : Math.min(2, this.panes.length - 1); }
       else if (i >= 0) this.target = i;
     }
-    if (!this.query && !this.m.rooms().length) this.target = this.pos = this.panes.length - 1; // nothing yet: face Add a song
+    if (!this.query && !this.m.rooms().length) this.target = this.pos = 0; // nothing yet: face Add a song
     this.target = within(this.target, this.panes.length);
     this.pulled = keepPulled ? this.panes.findIndex((p) => this.key_(p) === keepPulled) : null;
     if (this.pulled === -1) this.pulled = null;
@@ -191,6 +191,7 @@ export default class Home extends Feature {
     this.drawn = true;
     if (first) this.intro(); else this.kick();
     this.drawInfo();
+    this.ticks(); // a redrawn pane shows at once whether its draft is playing
   }
 
   key_(p) { return p ? (p.room?.id || p.type) : null; }
@@ -199,7 +200,7 @@ export default class Home extends Feature {
     if (p.type === 'new') {
       return el('div', { class: 'hm-pane t-new', 'data-i': i },
         el('div', { class: 'hm-glass' },
-          el('div', { class: 'hm-addin' }, el('span', { class: 'hm-plus' }, icon('plus')), el('b', {}, 'Add a song'), el('small', {}, 'The end of the row'))));
+          el('div', { class: 'hm-addin' }, el('span', { class: 'hm-plus' }, icon('plus')), el('b', {}, 'Add a song'), el('small', {}, 'The start of the row'))));
     }
     const room = p.room;
     const items = this.m.items(room.id).filter((x) => !x.binned);
@@ -276,7 +277,7 @@ export default class Home extends Feature {
     if (k === this.infoKey) return;
     this.infoKey = k;
     let parts = [];
-    if (p?.type === 'new') parts = [el('b', {}, 'Add a song'), el('span', {}, 'Click the last pane, or press Enter')];
+    if (p?.type === 'new') parts = [el('b', {}, 'Add a song'), el('span', {}, 'Click the first pane, or press Enter')];
     else if (p?.type === 'unsorted') { const n = this.m.items(p.room.id).length; parts = [el('b', {}, 'Unsorted'), el('span', {}, `${n} loose idea${n === 1 ? '' : 's'}`)]; }
     else if (p) {
       const room = p.room; const method = this.m.method(room.method);
@@ -378,6 +379,16 @@ export default class Home extends Feature {
     this.kick();
   }
 
+  // Next / back. With a song pulled out, the next song comes out in its place (the add-a-song
+  // pane is only stepped to, never pulled).
+  step(dir) {
+    const n = this.panes?.length || 0;
+    if (!n) return;
+    const j = nearest((this.pulled ?? nearest(this.target, n)) + dir, n);
+    if (this.pulled != null && this.panes[j]?.type !== 'new') this.pull(j);
+    else this.go(j);
+  }
+
   jump(i) { this.target = this.pos = nearest(i, this.panes?.length || 0); this.vel = 0; this.kick(); }
 
   pull(i, move = true) {
@@ -460,10 +471,12 @@ export default class Home extends Feature {
 
   key(e) {
     if (!this.root?.isConnected || !this.root.getClientRects().length || this.use('room')?.current || document.querySelector('dialog[open]')) return;
-    if (e.target.matches?.('input, textarea, select')) { if (e.key === 'Escape') e.target.blur(); return; }
+    if (e.target.matches?.('input, textarea, select, [contenteditable]')) { if (e.key === 'Escape') e.target.blur(); return; }
+    // Space never also presses the button that happens to have focus.
+    if (e.key === ' ' && e.target.matches?.('button')) e.target.blur();
     const n = this.panes?.length || 0;
     const f = this.pulled ?? nearest(this.target, n);
-    const step = (dir) => { const j = nearest(f + dir, n); if (this.pulled != null && this.panes[j]?.type !== 'new') this.pull(j); else this.go(j); };
+    const step = (dir) => this.step(dir);
     if (e.key === 'Escape' && this.pulled != null) this.pull(null);
     else if (e.key === 'Enter') { if (this.panes[f]?.type === 'new') this.create(); else if (this.pulled === f) this.openPane(f); else this.pull(f); }
     else if (e.key === 'ArrowRight') step(1);
@@ -471,7 +484,7 @@ export default class Home extends Feature {
     else if (e.key === 'Home') this.go(0);
     else if (e.key === 'End') this.go(n - 1);
     else if (e.key === '/') { e.preventDefault(); this.search.focus(); return; }
-    else if (e.key === ' ' && this.panes[f]?.room?.finished) this.playDraft(this.panes[f].room);
+    else if (e.key === ' ') { if (e.repeat) { e.preventDefault(); return; } if (this.player?.state.playing) this.player.pause(); else if (this.panes[f]?.room?.finished) this.playDraft(this.panes[f].room); }
     else return;
     e.preventDefault();
   }
