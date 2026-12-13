@@ -95,11 +95,24 @@ html[data-skin="panes"] {
   box-shadow: var(--glass-rim), 0 0 0 1px rgba(255, 255, 255, .95), 0 0 26px 4px rgba(255, 255, 255, .9), 0 0 70px 14px rgba(255, 255, 255, .55), 0 40px 90px -30px rgba(42, 48, 55, .28); }
 .hm-pane.pulled.tinted .hm-glass { background: color-mix(in srgb, var(--tint) 14%, var(--frost)); }
 
-/* The title, down the left edge, always readable. */
-.hm-name { position: absolute; left: 14px; bottom: 26px; margin: 0; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; max-height: calc(100% - 52px); overflow: hidden; text-overflow: ellipsis;
-  font: 600 12.5px/1 var(--font); letter-spacing: .32em; text-transform: uppercase; color: var(--text); }
-.hm-pane.tinted .hm-name { color: color-mix(in srgb, var(--tint) 50%, var(--text)); }
-.hm-pane.t-unsorted .hm-name { color: var(--muted); }
+/* The title, down the left edge: the one thing on a pane that must read from across the row
+   (E, 2026-12-13). Larger, heavier, tracked so the letters still join into a word, ink-dark, with a
+   soft white halo; and a frosted band of its own under it (below), so what is on the panes behind
+   never shows through the letters. */
+.hm-name { position: absolute; left: 14px; bottom: 26px; margin: 0; z-index: 3; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; max-height: calc(100% - 52px); overflow: hidden; text-overflow: ellipsis;
+  font: 650 var(--fs-edge)/1 var(--font); letter-spacing: var(--track-cap); text-transform: uppercase; color: var(--text);
+  text-shadow: 0 0 2px rgba(255, 255, 255, .9), 0 0 10px rgba(255, 255, 255, .8); }
+/* Fog: further back the glass turns milky, up to nearly solid (Home.js sets its opacity by depth),
+   so the panes stacked behind stop showing through, and what is written on it fades too. Under the name and its band. */
+.hm-fog { position: absolute; inset: 0; z-index: 2; opacity: 0; pointer-events: none; will-change: opacity;
+  background: linear-gradient(180deg, #f3f5f6, #eceff1 60%, #e6eaec); box-shadow: inset 1px 0 0 #fff; }
+.hm-pane.tinted .hm-fog { background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 8%, #f3f5f6), color-mix(in srgb, var(--tint) 10%, #e9edef)); }
+.hm-face { z-index: 1; }
+/* The band: a frost along the near edge, fading out before the pane's face begins. */
+.hm-pane:not(.t-album):not(.t-collection) .hm-glass::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 50px; z-index: 2; pointer-events: none;
+  background: linear-gradient(90deg, rgba(250, 251, 252, .86), rgba(250, 251, 252, .62) 55%, rgba(250, 251, 252, 0)); }
+.hm-pane.tinted .hm-name { color: color-mix(in srgb, var(--tint) 22%, var(--text)); }
+.hm-pane.t-unsorted .hm-name { color: var(--text-2); }
 
 /* The draft, on the pane's very edge: a triangle 20% down and a line beneath it as long as the
    song. Outside the glass (which clips), centred on the left edge. */
@@ -156,11 +169,11 @@ html[data-skin="panes"] {
 
 /* The last pane: Add a song. It ends the row, so its far edge is drawn firmer. */
 .hm-pane.t-new .hm-glass { background: linear-gradient(90deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .16) 14%, rgba(255, 255, 255, .1)); box-shadow: var(--glass-rim), inset -3px 0 0 rgba(42, 48, 55, .2); }
-.hm-addin { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--text-2); }
+.hm-addin { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--text-2); }
 .hm-plus { width: 54px; height: 54px; border-radius: 50%; border: 1px solid rgba(42, 48, 55, .28); display: grid; place-items: center; transition: transform .3s var(--spring), background .3s; }
 .hm-plus svg { width: 22px; height: 22px; }
 .hm-pane.t-new:hover .hm-plus { transform: scale(1.08); background: rgba(255, 255, 255, .7); }
-.hm-addin b { font: 600 12.5px/1 var(--font); letter-spacing: .32em; text-transform: uppercase; }
+.hm-addin b { font: 650 var(--fs-edge)/1 var(--font); letter-spacing: var(--track-cap); text-transform: uppercase; color: var(--text); }
 .hm-addin small { font-size: 11px; color: var(--muted); letter-spacing: .06em; }
 
 /* The scroll bar: a hairline track with a glass thumb, the width of one pane's share. */
@@ -174,7 +187,7 @@ html[data-skin="panes"] {
 .hm-info { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 10; width: min(560px, 90vw); height: 54px; pointer-events: none; }
 .hm-info-line { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center; animation: hm-in .4s var(--spring) both; }
 .hm-info-line.out { animation: hm-out .26s ease both; }
-.hm-info b { font: 500 13px/1.2 var(--font); letter-spacing: .3em; text-transform: uppercase; }
+.hm-info b { font: 600 14px/1.2 var(--font); letter-spacing: var(--track-wide); text-transform: uppercase; }
 .hm-info span { font-size: 12.5px; color: var(--muted); }
 .hm-info small { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); opacity: .8; }
 @keyframes hm-in { from { opacity: 0; transform: translateY(6px); } }
@@ -197,6 +210,8 @@ html[data-skin="panes"] {
 .hm-dens span { display: flex; flex-direction: column; gap: 2px; }
 .hm-dens small { color: var(--muted); }
 .hm-dens-v { font-size: 13px; color: var(--muted); text-align: right; }
+.hm-look { display: grid; gap: 16px; }
+.hm-dens.hm-dof { grid-template-columns: 1fr auto; }
 
 @media (max-width: 680px) {
   .hm { --floor: calc(100dvh - 104px); --PW: min(calc((100dvh - 230px) * .62), 74vw); }
@@ -294,7 +309,7 @@ dialog .hm-confirm-row .btn.danger { background: #a2463c !important; color: #fff
 .hm-cover { position: absolute; inset: 0; background: center / cover no-repeat; opacity: .92; }
 .hm-pane.t-album:not(.has-cover) .hm-cover { background-image: radial-gradient(ellipse at 70% 30%, rgba(255, 255, 255, .06), transparent 60%); }
 .hm-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(12, 14, 16, .78), rgba(12, 14, 16, .25) 30%, rgba(12, 14, 16, .1) 60%, rgba(12, 14, 16, .4)); }
-.hm-pane.t-album .hm-name { color: rgba(244, 246, 247, .92); z-index: 1; left: 18px; }
+.hm-pane.t-album .hm-name { color: rgba(244, 246, 247, .96); left: 18px; text-shadow: 0 0 8px rgba(10, 12, 14, .7); }
 .hm-pane.t-album.pulled .hm-plate { background: #121416; backdrop-filter: none;
   box-shadow: inset 2px 0 0 rgba(255, 255, 255, .2), inset 9px 0 0 #0b0c0d, 0 0 0 1px rgba(255, 255, 255, .5), 0 0 30px 4px rgba(255, 255, 255, .55), 0 40px 90px -30px rgba(10, 12, 14, .6); }
 .hm-pane.t-album.pulled .hm-shade { background: linear-gradient(180deg, rgba(12, 14, 16, .2), rgba(12, 14, 16, .55) 45%, rgba(12, 14, 16, .9)); }
@@ -323,7 +338,7 @@ dialog .hm-confirm-row .btn.danger { background: #a2463c !important; color: #fff
 .hm-block-side { position: absolute; top: -8%; bottom: -2%; right: calc(-1 * var(--depth, 20px)); width: var(--depth, 20px);
   transform: skewY(-38deg); transform-origin: 0 0; pointer-events: none;
   background: repeating-linear-gradient(90deg, #22262b 0 3px, #0c0e10 3px 5px); box-shadow: inset -1px 0 0 rgba(255, 255, 255, .08); }
-.hm-pane.t-collection .hm-name { color: rgba(244, 246, 247, .95); z-index: 1; left: 22px; letter-spacing: .4em; }
+.hm-pane.t-collection .hm-name { color: rgba(244, 246, 247, .96); left: 22px; letter-spacing: var(--track-wide); text-shadow: 0 0 8px rgba(6, 7, 8, .7); }
 .hm-pane.t-collection.pulled .hm-block { background: #0d0f11; backdrop-filter: none;
   box-shadow: inset 2px 0 0 rgba(255, 255, 255, .2), inset 12px 0 0 #060707, 0 0 0 1px rgba(255, 255, 255, .5), 0 0 30px 4px rgba(255, 255, 255, .55), 0 40px 90px -30px rgba(6, 7, 8, .6); }
 .hm-ccovers { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; width: 70%; }

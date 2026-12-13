@@ -3,6 +3,10 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
+  { v: '0.18.0', date: '2026-12-13', notes: [
+    'Home: song names are much easier to read. They are larger and heavier, set tighter so the letters join into words, ink-dark on every pane (coloured songs and Unsorted too), and each stands on a soft frosted band along its pane\'s edge so nothing on the panes behind shows through the letters.',
+    'Home: depth. The panes further back turn milky and nearly solid, so you no longer see every pane stacked behind them, and what is written on them softens; the song in front stays clear and every name stays sharp. Switch it off in Settings, Look (Depth of field).',
+    'One type system: names in capitals use the same sizes and letter spacing across the app (the caption under the row, Add a song, albums and collections).'] },
   { v: '0.17.1', date: '2026-12-13', notes: [
     'Fixed: the play button on a recording in a song room often ignored presses, above all while something else was playing (its icon was redrawn on every frame, so a press lost its target). It now answers on the first press.',
     'The recording play button stays at least 14 pixels on screen when the canvas is zoomed far out, and takes presses a little around it too, so it is easy to hit with a trackpad.'] },

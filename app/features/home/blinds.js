@@ -94,5 +94,22 @@ export function parting(i, at, pulled, width) {
   return (i > at ? width * 0.55 : -width * 0.3) * pulled;
 }
 
+// Depth of field (E, 2026-12-13: "blur near the back"): how soft what is written on a pane `d`
+// places from the front is drawn, so it stops competing with the names (which always stay sharp).
+// The front pane and a pulled one stay sharp. Blur is in quarter-pixel steps and capped at 2.25px, so a pane's filter changes only
+// a few times as the row glides past, and a small blur on an already composited layer stays cheap.
+export const FOG_MOST = 0.92;
+export function depthOf(d, pull = 0) {
+  const far = Math.min(1, Math.max(0, Math.abs(d) - 0.35) / 3) * (1 - pull);
+  // Fog (E, 2026-12-13: "fade into opaqueness near the back, so we don't see every panel"): the
+  // glass turns milky with distance, up to nearly solid, hiding the panes stacked behind it. It is
+  // the opacity of one layer on the pane, in steps of .04, so it is composited, never repainted.
+  const fog = Math.round(Math.min(FOG_MOST, far * 1.5) * 25) / 25;
+  if (far < 0.05) return { blur: 0, sat: 1, fog };
+  const blur = Math.round(far * 9) / 4; // 0.25 .. 2.25, the colour fading in the same steps
+  return { blur, sat: Math.round((1 - (blur / 2.25) * 0.4) * 100) / 100, fog };
+}
+export const filterOf = ({ blur, sat }) => (blur > 0 ? `blur(${blur}px) saturate(${sat})` : '');
+
 // The space between slats for a density 0 (airy) .. 1 (packed) and a pane width.
 export const gapFor = (density, width) => Math.max(10, width * (0.42 - 0.35 * Math.max(0, Math.min(1, Number(density) || 0))));
