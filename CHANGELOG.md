@@ -11,6 +11,11 @@ to both. Release tags are `v<version>`; CI's `build-N` tags count builds.
 - A calmer top bar: the menu, search and the Library. On a phone the wordmark sits in the middle and search opens from a button. Account is in the menu.
 - Alt+← / → moves the song in front at any time; the context-menu key (or Shift+F10) opens its menu.
 
+## 0.18.0 (2026-12-13)
+- Home: song names are much easier to read. They are larger and heavier, set tighter so the letters join into words, ink-dark on every pane (coloured songs and Unsorted too), and each stands on a soft frosted band along its pane's edge so nothing on the panes behind shows through the letters.
+- Home: depth. The panes further back turn milky and nearly solid, so you no longer see every pane stacked behind them, and what is written on them softens; the song in front stays clear and every name stays sharp. Switch it off in Settings, Look (Depth of field).
+- One type system: names in capitals use the same sizes and letter spacing across the app (the caption under the row, Add a song, albums and collections).
+
 ## 0.17.1 (2026-12-13)
 - Fixed: the play button on a recording in a song room often ignored presses, above all while something else was playing (its icon was redrawn on every frame, so a press lost its target). It now answers on the first press.
 - The recording play button stays at least 14 pixels on screen when the canvas is zoomed far out, and takes presses a little around it too, so it is easy to hit with a trackpad.
