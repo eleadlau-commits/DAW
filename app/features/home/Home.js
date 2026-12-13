@@ -11,26 +11,20 @@
 // few lyric lines, its room's canvas in miniature, and the song's colours.
 //
 // Saved data: 'front' → the id of the pane last in the middle; 'density' → how close the panes
-// stand (0 to 1); 'order' → the song ids in the order chosen in Edit (songs not in it follow, in
+// stand (0 to 1); 'order' → the song ids in the order arranged by hand (songs not in it follow, in
 // the order they were made); 'folded' → ids of albums shown as a single plate.
 
 import { Feature, ui, time } from 'folio';
 import { CHANGES } from './changes.js';
-import { lineLength, LINE_TOP, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf, arc, pullPath } from './blinds.js';
+import { lineLength, LINE_TOP, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf, arc, pullPath, depthOf, filterOf } from './blinds.js';
 import { wordmark } from './logo.js';
 import { units, moveUnit, moveInAlbum, moveInCollection, allAlbums, numbering, nextPlace } from './albums.js';
+import { icon } from './icons.js';
+import { HOLD_MS, SLOP, stepsFor } from './hold.js';
+import { paneMenu, showTray, hideTray, trayHit, dropOn, library } from './organise.js';
 
 const { el } = ui;
 const mmss = (t) => { const s = Math.max(0, Math.round(t || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-const ICON = {
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
-  search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
-  mic: '<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
-  note: '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4"/>',
-  account: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
-};
-const icon = (name) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = ICON[name] || ''; return s; };
 const densityName = (v) => (v < 0.25 ? 'Airy' : v < 0.6 ? 'Even' : v < 0.85 ? 'Close' : 'Packed');
 const PERSPECTIVE = 2400;
 
@@ -73,9 +67,10 @@ export default class Home extends Feature {
 
   mount(container) {
     this.search = el('input', { type: 'search', class: 'hm-search', placeholder: 'Search songs and lyrics', 'aria-label': 'Search songs and lyrics',
-      oninput: (e) => { this.query = e.target.value.trim().toLowerCase(); this.pulled = null; this.focus = null; if (this.editing) this.edit(false); this.draw(); this.jump(0); } });
-    this.libBtn = el('button', { type: 'button', class: 'hm-edit hm-libbtn', title: 'Library: every collection, album and song as folders', onclick: () => this.library() }, 'Library');
-    this.editBtn = el('button', { type: 'button', class: 'hm-edit', title: 'Edit Home: reorder, rename or delete songs', 'aria-pressed': 'false', onclick: () => this.edit(!this.editing) }, 'Edit');
+      oninput: (e) => { this.query = e.target.value.trim().toLowerCase(); this.pulled = null; this.focus = null; this.draw(); this.jump(0); } });
+    this.search.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); this.openSearch(false); } });
+    this.search.addEventListener('blur', () => { if (!this.query) this.root.classList.remove('searching'); });
+    this.libBtn = el('button', { type: 'button', class: 'hm-ib hm-libbtn', title: 'Library: every collection, album and song as folders (L)', 'aria-label': 'Library', onclick: () => this.library() }, icon('library'), el('span', {}, 'Library'));
     this.row = el('div', { class: 'hm-row' });
     this.scene = el('div', { class: 'hm-scene', 'data-own-swipe': '' }, this.floorSvg(), this.row);
     this.info = el('div', { class: 'hm-info', 'aria-live': 'polite' });
@@ -84,11 +79,11 @@ export default class Home extends Feature {
     this.root = el('div', { class: 'hm' },
       el('header', { class: 'hm-top' },
         el('div', { class: 'hm-acts' },
-          el('button', { type: 'button', class: 'hm-ib', title: 'Menu: settings, room files, about', 'aria-label': 'Menu', onclick: () => this.app.shell.openMenu() }, icon('menu')),
-          el('button', { type: 'button', class: 'hm-ib', title: 'Account', 'aria-label': 'Account', onclick: () => this.app.shell.openAccount?.() }, icon('account'))),
-        el('label', { class: 'hm-find' }, icon('search'), this.search),
+          el('button', { type: 'button', class: 'hm-ib', title: 'Menu: account, settings, room files, about', 'aria-label': 'Menu', onclick: () => this.app.shell.openMenu() }, icon('menu'))),
+        el('label', { class: 'hm-find' }, icon('search'), this.search,
+          el('button', { type: 'button', class: 'hm-find-x', 'aria-label': 'Close the search', onclick: (e) => { e.preventDefault(); this.openSearch(false); } }, icon('close'))),
+        el('button', { type: 'button', class: 'hm-ib hm-searchbtn', title: 'Search songs and lyrics (/)', 'aria-label': 'Search', onclick: () => this.openSearch(true) }, icon('search')),
         this.libBtn,
-        this.editBtn,
         el('div', { class: 'hm-brand' }, wordmark({ size: 38 }),
           el('button', { type: 'button', class: 'hm-ver', title: 'What\'s new', onclick: () => this.whatsNew() }, `v${this.app.config.version}`))),
       this.scene, nav(-1, 'Previous song (←)'), nav(1, 'Next song (→)'), this.info, this.scrollBar());
@@ -202,7 +197,7 @@ export default class Home extends Feature {
     return out;
   }
 
-  // The songs in Home's order: as arranged in Edit, then any others in the order they were made.
+  // The songs in Home's order: as arranged by hand, then any others in the order they were made.
   songOrder() {
     const order = this.storage.get('order', []);
     const at = new Map(order.map((id, i) => [id, i]));
@@ -231,7 +226,7 @@ export default class Home extends Feature {
   }
 
   newCollection(album) {
-    this.ask('New collection', 'Collection name', `"${album.title}" goes in first. Add more albums from Edit.`, 'Make the collection', (title) => {
+    this.ask('New collection', 'Collection name', `"${album.title}" goes in first. Hold another album and drop it on the collection to add it.`, 'Make the collection', (title) => {
       this.putInCollection(album, { id: `co${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title: title || 'Untitled collection' });
     });
   }
@@ -248,16 +243,16 @@ export default class Home extends Feature {
   }
 
   // A small dialog asking for one name.
-  ask(title, label, hint, okLabel, done) {
+  ask(title, label, hint, okLabel, done, value = '') {
     const d = ui.dialog({ title, size: 'box', className: 'hm-newsong', onClose: () => d.element.remove() });
-    const name = el('input', { class: 'field', placeholder: label, maxlength: '80', 'aria-label': label });
+    const name = el('input', { class: 'field', placeholder: label, maxlength: '120', 'aria-label': label, value });
     const go = () => { const v = name.value.trim(); d.close(); done(v); };
     name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
-    d.setContent(el('p', { class: 'hint' }, hint), name,
+    d.setContent(hint ? el('p', { class: 'hint' }, hint) : null, name,
       el('div', { class: 'hm-confirm-row' }, el('button', { type: 'button', class: 'btn', onclick: () => d.close() }, 'Cancel'),
         el('button', { type: 'button', class: 'btn primary', onclick: go }, okLabel)));
     d.open();
-    setTimeout(() => name.focus(), 50);
+    setTimeout(() => { name.focus(); name.select(); }, 50);
   }
 
   fold(albumId, shut) {
@@ -299,7 +294,7 @@ export default class Home extends Feature {
       this.putInAlbum(room, { id, title });
     };
     name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
-    d.setContent(el('p', { class: 'hint' }, `"${room.title}" goes in first. Add more songs from Edit.`), name,
+    d.setContent(el('p', { class: 'hint' }, `"${room.title}" goes in first. Hold another song and drop it on the album to add it.`), name,
       el('div', { class: 'hm-confirm-row' }, el('button', { type: 'button', class: 'btn', onclick: () => d.close() }, 'Cancel'),
         el('button', { type: 'button', class: 'btn primary', onclick: go }, 'Make the album')));
     d.open();
@@ -333,18 +328,17 @@ export default class Home extends Feature {
     sync.shareMany(album.songs.map((r) => r.id), album.title);
   }
 
-  // ---- Editing Home ----
+  // ---- Search ----
 
-  edit(on) {
-    this.editing = on;
-    if (on && this.pulled != null) this.pull(null, false);
-    if (on && this.query) { this.search.value = ''; this.query = ''; this.draw(); }
-    this.root.classList.toggle('editing', on);
-    this.editBtn.textContent = on ? 'Done' : 'Edit';
-    this.editBtn.setAttribute('aria-pressed', String(on));
-    this.infoKey = null;
-    this.drawInfo();
+  // On a phone the search is a button; it opens into a field across the top.
+  openSearch(on) {
+    this.root.classList.toggle('searching', on);
+    if (on) { this.search.focus(); return; }
+    if (this.query) { this.search.value = ''; this.query = ''; this.draw(); }
+    this.search.blur();
   }
+
+  // ---- Arranging ----
 
   // Moves the song in front one place left or right; it stays in front.
   moveSong(dir) {
@@ -359,12 +353,13 @@ export default class Home extends Feature {
       : p.type === 'album' ? moveUnit(list, (u) => u.kind === 'album' && u.id === p.album.id, dir)
       : p.album ? moveInAlbum(list, p.room.id, dir)
         : moveUnit(list, (u) => u.kind === 'song' && u.room.id === p.room.id, dir);
-    if (!ids) return;
+    if (!ids) return false;
     this.storage.set('order', ids);
     this.renumber(ids.map((id) => this.m.room(id)).filter(Boolean));
     this.draw();
     this.infoKey = null;
     this.drawInfo();
+    return true;
   }
 
   confirmDelete(room) {
@@ -377,69 +372,16 @@ export default class Home extends Feature {
     d.open();
   }
 
-  // In Edit, the line under the row holds the front song's controls.
-  editBar(p, i) {
-    const b = (label, cls, fn, opts = {}) => el('button', { type: 'button', class: `hm-eb ${cls}`, onclick: fn, ...opts }, label);
-    if (p?.type === 'album') {
-      const a = p.album;
-      const list = p.collection ? p.collection.albums : units(this.songOrder());
-      const k = list.findIndex((u) => u.kind === 'album' && u.id === a.id);
-      const cols = this.collections();
-      const pickC = el('select', { class: 'hm-ealbum', 'aria-label': 'Collection',
-        onchange: (e) => { const v = e.target.value; e.target.blur(); if (v === '+') { e.target.value = p.collection?.id || ''; this.newCollection(a); } else this.putInCollection(a, cols.find((c) => c.id === v) || null); } },
-        el('option', { value: '' }, 'No collection'), cols.map((c) => el('option', { value: c.id, selected: p.collection?.id === c.id }, c.title)), el('option', { value: '+' }, 'New collection…'));
-      const name = el('input', { class: 'hm-ename', value: a.title, maxlength: '80', 'aria-label': 'Album name',
-        onchange: (e) => { const t = e.target.value.trim(); if (t && t !== a.title) this.setAlbum(a.id, { title: t }); else e.target.value = a.title; },
-        onkeydown: (e) => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') e.target.value = a.title; e.target.blur(); e.stopPropagation(); } } });
-      return el('div', { class: 'hm-info-line hm-editbar' },
-        el('div', { class: 'hm-erow' },
-          b('‹ Move left', 'move', () => this.moveSong(-1), { disabled: k <= 0, title: 'Move the album left (Alt+←)' }),
-          name,
-          b('Move right ›', 'move', () => this.moveSong(1), { disabled: k >= list.length - 1, title: 'Move the album right (Alt+→)' }),
-          pickC,
-          b('Cover…', 'cover', () => this.chooseCover(a), { title: 'Choose a cover picture (PNG, JPEG, WebP)' }),
-          b('Unmake', 'del', () => this.removeAlbum(a), { title: 'Take the songs out of the album (they stay on Home)' })),
-        el('small', {}, `Album · ${a.songs.length} song${a.songs.length === 1 ? '' : 's'}${p.collection ? ` · in ${p.collection.title}` : ''}`));
-    }
-    if (p?.type === 'collection') {
-      const c = p.collection;
-      const list = units(this.songOrder());
-      const k = list.findIndex((u) => u.kind === 'collection' && u.id === c.id);
-      const name = el('input', { class: 'hm-ename', value: c.title, maxlength: '80', 'aria-label': 'Collection name',
-        onchange: (e) => { const t = e.target.value.trim(); if (t && t !== c.title) this.setCollection(c.id, { title: t }); else e.target.value = c.title; },
-        onkeydown: (e) => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') e.target.value = c.title; e.target.blur(); e.stopPropagation(); } } });
-      return el('div', { class: 'hm-info-line hm-editbar' },
-        el('div', { class: 'hm-erow' },
-          b('‹ Move left', 'move', () => this.moveSong(-1), { disabled: k <= 0, title: 'Move the collection left (Alt+←)' }),
-          name,
-          b('Move right ›', 'move', () => this.moveSong(1), { disabled: k >= list.length - 1, title: 'Move the collection right (Alt+→)' }),
-          b('Unmake', 'del', () => this.removeCollection(c), { title: 'Take the albums out of the collection (they stay on Home)' })),
-        el('small', {}, `Collection · ${c.albums.length} album${c.albums.length === 1 ? '' : 's'}`));
-    }
-    if (p?.type !== 'song') {
-      return el('div', { class: 'hm-info-line hm-editbar' },
-        el('span', {}, p?.type === 'new' ? 'Add a song always stays at the right end.' : 'Unsorted always stays first.'),
-        el('small', {}, 'Go to a song to move, rename or delete it'));
-    }
-    const room = p.room;
-    const list = units(this.songOrder());
-    const peers = p.album ? p.album.songs : list;
-    const k = p.album ? p.album.songs.indexOf(room) : list.findIndex((u) => u.kind === 'song' && u.room.id === room.id);
-    const albums = this.albums();
-    const pick = el('select', { class: 'hm-ealbum', 'aria-label': 'Album',
-      onchange: (e) => { const v = e.target.value; e.target.blur(); if (v === '+') { e.target.value = room.album?.id || ''; this.newAlbum(room); } else this.putInAlbum(room, albums.find((a) => a.id === v) || null); } },
-      el('option', { value: '' }, 'No album'), albums.map((a) => el('option', { value: a.id, selected: room.album?.id === a.id }, a.title)), el('option', { value: '+' }, 'New album…'));
-    const name = el('input', { class: 'hm-ename', value: room.title, maxlength: '120', 'aria-label': 'Song name',
-      onchange: (e) => { const t = e.target.value.trim(); if (t && t !== room.title) this.m.renameRoom(room.id, t); else e.target.value = room.title; },
-      onkeydown: (e) => { if (e.key === 'Enter' || e.key === 'Escape') { if (e.key === 'Escape') e.target.value = room.title; e.target.blur(); e.stopPropagation(); } } });
-    return el('div', { class: 'hm-info-line hm-editbar' },
-      el('div', { class: 'hm-erow' },
-        b('‹ Move left', 'move', () => this.moveSong(-1), { disabled: k <= 0, title: 'Move left (Alt+←)' }),
-        name,
-        b('Move right ›', 'move', () => this.moveSong(1), { disabled: k >= peers.length - 1, title: 'Move right (Alt+→)' }),
-        pick,
-        b('Delete', 'del', () => this.confirmDelete(room), { title: 'Delete this song' })),
-      el('small', {}, p.album ? `Song ${k + 1} of ${peers.length} in ${p.album.title}` : 'A song'));
+  confirmDeleteMany(rooms, done) {
+    if (rooms.length === 1) return this.confirmDelete(rooms[0]);
+    const shared = rooms.some((r) => r.shared);
+    const d = ui.dialog({ title: `Delete ${rooms.length} songs?`, size: 'box', className: 'hm-confirm', onClose: () => d.element.remove() });
+    d.setContent(el('div', { class: 'hm-confirm-body' },
+      el('p', {}, `${rooms.map((r) => `"${r.title}"`).join(', ')} and everything in them will be deleted on this device${shared ? ', and the shared ones for everyone they are shared with' : ''}. This can't be undone.`),
+      el('div', { class: 'hm-confirm-row' },
+        el('button', { type: 'button', class: 'btn', onclick: () => d.close() }, 'Cancel'),
+        el('button', { type: 'button', class: 'btn danger', onclick: () => { d.close(); for (const r of rooms) this.m.removeRoom(r.id); this.toast(`${rooms.length} songs deleted.`); this.infoKey = null; this.drawInfo(); done?.(); } }, 'Delete'))));
+    d.open();
   }
 
   draw() {
@@ -458,6 +400,7 @@ export default class Home extends Feature {
       return { key: k, node: this.parts[i], lift: o?.lift ?? 0, pull: o?.pull ?? 0, hover: false, shown: o?.shown ?? 1 };
     });
     this.row.replaceChildren(...this.parts);
+    if (this.held) this.parts[this.heldIndex()]?.classList.add('lifted');
     this.measure();
     if (!this.panes.length) this.row.replaceChildren(el('p', { class: 'hm-none' }, `No song matches "${this.query}".`));
     if (!this.query) {
@@ -535,7 +478,7 @@ export default class Home extends Feature {
   pane(p, i) {
     if (p.type === 'new') {
       return el('div', { class: 'hm-pane t-new', 'data-i': i },
-        el('div', { class: 'hm-glass' },
+        el('div', { class: 'hm-glass' }, el('div', { class: 'hm-fog', 'aria-hidden': 'true' }),
           el('div', { class: 'hm-addin' }, el('span', { class: 'hm-plus' }, icon('plus')), el('b', {}, 'Add a song'), el('small', {}, 'The end of the row'))));
     }
     if (p.type === 'album') return this.albumPlate(p, i);
@@ -595,7 +538,7 @@ export default class Home extends Feature {
         tints);
     }
     const node = el('div', { class: `hm-pane t-${p.type}${room.color ? ' tinted' : ''}${p.album ? ' in-album' : ''}${p.last ? ' album-end' : ''}`, 'data-i': i, 'data-room': room.id, style: room.color ? `--tint:${room.color}` : null },
-      el('div', { class: 'hm-glass' },
+      el('div', { class: 'hm-glass' }, el('div', { class: 'hm-fog', 'aria-hidden': 'true' }),
         el('h2', { class: 'hm-name' }, unsorted ? 'Unsorted' : room.title),
         p.n ? el('span', { class: 'hm-tn', 'aria-hidden': 'true' }, String(p.n).padStart(2, '0')) : null,
         face), pin);
@@ -657,8 +600,7 @@ export default class Home extends Feature {
 
   // Goes to a pane by its key, opening the album and collection it is in first.
   reveal(key, { pull = false } = {}) {
-    if (this.editing) this.edit(false);
-    if (this.query) { this.search.value = ''; this.query = ''; }
+    if (this.query) { this.search.value = ''; this.query = ''; this.root.classList.remove('searching'); }
     this.focus = null;
     const list = units(this.songOrder());
     const folded = new Set(this.storage.get('folded', []));
@@ -679,62 +621,7 @@ export default class Home extends Feature {
     if (pull) this.pull(i); else this.go(i);
   }
 
-  library() {
-    const d = ui.dialog({ title: 'Library', size: 'box', className: 'hm-library', onClose: () => d.element.remove() });
-    const shut = new Set(this.storage.get('libShut', []));
-    let dragged = null; // { kind: 'song'|'album', unit }
-    const draw = () => {
-      const list = units(this.songOrder());
-      const go = (key, pull) => { d.close(); this.reveal(key, { pull }); };
-      const toggle = (id) => { if (shut.has(id)) shut.delete(id); else shut.add(id); this.storage.set('libShut', [...shut]); draw(); };
-      const drop = (onto) => ({
-        ondragover: (e) => { if (!dragged) return; const ok = onto.kind === 'album' ? dragged.kind === 'song' : onto.kind === 'collection' ? dragged.kind === 'album' : onto.kind === 'root'; if (ok) { e.preventDefault(); e.currentTarget.classList.add('drop'); } },
-        ondragleave: (e) => e.currentTarget.classList.remove('drop'),
-        ondrop: (e) => {
-          e.preventDefault(); e.currentTarget.classList.remove('drop');
-          const g = dragged; dragged = null;
-          if (!g) return;
-          if (onto.kind === 'album' && g.kind === 'song') this.putInAlbum(g.unit, onto.unit);
-          else if (onto.kind === 'collection' && g.kind === 'album') this.putInCollection(g.unit, onto.unit);
-          else if (onto.kind === 'root') { if (g.kind === 'song') this.putInAlbum(g.unit, null); else this.putInCollection(g.unit, null); }
-          setTimeout(draw, 50);
-        },
-      });
-      const drag = (kind, unit) => ({ draggable: 'true', ondragstart: (e) => { dragged = { kind, unit }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', kind); }, ondragend: () => { dragged = null; } });
-      const twist = (id) => el('button', { type: 'button', class: `lb-twist${shut.has(id) ? '' : ' open'}`, 'aria-label': shut.has(id) ? 'Open' : 'Close', onclick: (e) => { e.stopPropagation(); toggle(id); } });
-      const songRow = (r, depth) => el('div', { class: 'lb-row lb-song', style: `--d:${depth}`, ...drag('song', r), onclick: () => go(r.id, true) },
-        el('i', { class: 'lb-chip' }), el('span', {}, r.title), r.finished ? el('small', {}, 'draft') : null);
-      const albumRows = (a, depth) => {
-        const chip = el('i', { class: 'lb-chip' });
-        if (a.cover) this.m.mediaUrl(a.cover).then((u) => { if (u) chip.style.backgroundImage = `url("${u}")`; });
-        return [el('div', { class: 'lb-row lb-album', style: `--d:${depth}`, ...drag('album', a), ...drop({ kind: 'album', unit: a }), onclick: () => go(`album:${a.id}`) },
-          twist(a.id), chip, el('span', {}, a.title), el('small', {}, `${a.songs.length}`)),
-        ...(shut.has(a.id) ? [] : a.songs.map((r) => songRow(r, depth + 1)))];
-      };
-      const rows = [];
-      for (const u of list) {
-        if (u.kind === 'song') rows.push(songRow(u.room, 0));
-        else if (u.kind === 'album') rows.push(...albumRows(u, 0));
-        else {
-          rows.push(el('div', { class: 'lb-row lb-collection', style: '--d:0', ...drop({ kind: 'collection', unit: u }), onclick: () => go(`collection:${u.id}`) },
-            twist(u.id), el('i', { class: 'lb-chip' }), el('span', {}, u.title), el('small', {}, `${u.albums.length} album${u.albums.length === 1 ? '' : 's'}`)));
-          if (!shut.has(u.id)) for (const a of u.albums) rows.push(...albumRows(a, 1));
-        }
-      }
-      const n = this.m.items(this.m.unsorted()?.id).length;
-      const all = list.flatMap((u) => (u.kind === 'song' ? [u.room] : u.kind === 'album' ? u.songs : u.albums.flatMap((a) => a.songs)));
-      d.setContent(
-        el('div', { class: 'lb-tree', role: 'tree' },
-          el('div', { class: 'lb-row lb-unsorted', style: '--d:0', onclick: () => go(this.m.unsorted()?.id) }, el('i', { class: 'lb-chip' }), el('span', {}, 'Unsorted'), el('small', {}, `${n}`)),
-          rows.length ? rows : el('p', { class: 'hint' }, 'No songs yet.'),
-          el('div', { class: 'lb-root', ...drop({ kind: 'root' }) }, 'Drop here to take something out of its album or collection')),
-        el('div', { class: 'hm-confirm-row lb-foot' },
-          el('small', { class: 'lb-tip' }, 'Drag a song onto an album, or an album onto a collection.'),
-          el('button', { type: 'button', class: 'btn', onclick: () => { d.close(); this.saveFile(all, 'Ripple library', 'library'); } }, 'Save everything as a file')));
-    };
-    draw();
-    d.open();
-  }
+  library() { if (this.held) return; this.openSearch(false); library(this); }
 
   saveFile(rooms, title, kind) {
     const rf = this.use('roomfile');
@@ -751,14 +638,9 @@ export default class Home extends Feature {
   drawInfo() {
     const i = this.pulled ?? nearest(this.target, this.panes?.length || 0);
     const p = this.panes?.[i];
-    const k = p ? `${this.key_(p)}:${this.pulled === i}:${this.editing ? 'e' : ''}` : '';
+    const k = p ? `${this.key_(p)}:${this.pulled === i}` : '';
     if (k === this.infoKey) return;
     this.infoKey = k;
-    if (this.editing) {
-      for (const old of [...this.info.children]) old.remove();
-      this.info.append(this.editBar(p, i));
-      return;
-    }
     let parts = [];
     if (p?.type === 'new') parts = [el('b', {}, 'Add a song'), el('span', {}, 'Click the last pane, or press Enter')];
     else if (p?.type === 'collection') { const n = p.collection.albums.length; parts = [el('b', {}, p.collection.title), el('span', {}, `Collection · ${n} album${n === 1 ? '' : 's'}${p.folded ? ' · folded' : ''}`)]; }
@@ -766,10 +648,13 @@ export default class Home extends Feature {
     else if (p?.type === 'unsorted') { const n = this.m.items(p.room.id).length; parts = [el('b', {}, 'Unsorted'), el('span', {}, `${n} loose idea${n === 1 ? '' : 's'}`)]; }
     else if (p) {
       const room = p.room; const method = this.m.method(room.method);
-      parts = [el('b', {}, room.title), el('span', {}, [method?.name, `worked on ${time.ago ? time.ago(room.updated) : new Date(room.updated).toLocaleDateString()}`, room.shared ? 'shared' : null].filter(Boolean).join(' · '))];
+      parts = [el('b', {}, room.title), el('span', {}, [p.album ? `In ${p.album.title}` : method?.name, `worked on ${time.ago ? time.ago(room.updated) : new Date(room.updated).toLocaleDateString()}`, room.shared ? 'shared' : null].filter(Boolean).join(' · '))];
     }
-    const again = p?.type === 'album' ? (p.focus ? 'Click again for every song' : 'Click again for the album page') : p?.type === 'collection' ? (p.folded ? 'Click again to open the collection' : 'Click again to fold it') : 'Click again to open';
-    const line = el('div', { class: 'hm-info-line' }, parts, p && p.type !== 'new' ? el('small', {}, this.pulled === i ? again : 'Click to pull out') : null);
+    const tap = window.matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
+    const again = p?.type === 'album' ? (p.focus ? `${tap} again for every song` : `${tap} again for the album page`) : p?.type === 'collection' ? (p.folded ? `${tap} again to open the collection` : `${tap} again to fold it`) : `${tap} again to open`;
+    const movable = p && (p.type === 'song' || p.type === 'album' || p.type === 'collection') && !this.query;
+    const hint = this.pulled === i ? again : `${tap} to pull out${movable ? ' · hold to move' : ''}`;
+    const line = el('div', { class: 'hm-info-line' }, parts, p && p.type !== 'new' ? el('small', {}, hint) : null);
     // The words cross-fade rather than snap.
     for (const old of [...this.info.children]) { old.classList.add('out'); setTimeout(() => old.remove(), 260); }
     this.info.append(line);
@@ -820,6 +705,7 @@ export default class Home extends Feature {
     const base = PW * 0.14;
     const R = Math.max(W * 0.3, PW * 1.05); // drawFloor uses the same
     const n = this.slats.length;
+    const dof = this.storage.get('dof', true) !== false;
     for (const [i, s] of this.slats.entries()) {
       const d = (this.u ? this.u[i] : i) - this.uAt(this.pos);
       const path = pullPath(s.pull);
@@ -840,8 +726,20 @@ export default class Home extends Feature {
       if (t !== s.t) { s.node.style.transform = t; s.t = t; }
       // Nearer the edges of the window the glass hazes, as depth does in a photograph. Set as the
       // pane's own opacity (one composited value), not a variable every child would restyle on.
-      const op = ((1 - Math.min(0.55, Math.max(0, (Math.abs(x) - PW * 0.4) / W))) * s.shown).toFixed(3);
+      // With depth on, the fog does the work, so the edges fade less (a see-through pane would let
+      // the ones behind show again).
+      const op = ((1 - Math.min(dof ? 0.25 : 0.55, Math.max(0, (Math.abs(x) - PW * 0.4) / W))) * s.shown).toFixed(3);
       if (op !== s.op) { s.node.style.opacity = op; s.op = op; }
+      // Depth of field: what is written on panes away from the front softens (blinds.js says how
+      // much), so it stops competing with the names; the names themselves stay sharp on every
+      // pane. The string changes only at quarter-pixel steps, so the style is rarely touched.
+      const depth = dof ? depthOf(d, s.pull) : null;
+      const fl = depth ? filterOf(depth) : '';
+      if (fl !== s.fl) { s.face ??= s.node.querySelector('.hm-face'); if (s.face) s.face.style.filter = fl; s.fl = fl; }
+      // Fog: further back, the glass turns milky and nearly solid, so the panes stacked behind it
+      // stop showing through. One layer's opacity: composited, not repainted.
+      const fog = depth ? String(depth.fog) : '0';
+      if (fog !== s.fogV) { s.fog ??= s.node.querySelector('.hm-fog'); if (s.fog) s.fog.style.opacity = fog; s.fogV = fog; }
       // Each pane's near left edge stands in front of the far right edge of the one before, so later
       // panes are drawn over earlier ones. A pulled pane goes on top only once it has slid out from
       // under its neighbour, so nothing jumps.
@@ -878,7 +776,6 @@ export default class Home extends Feature {
   jump(i) { this.target = this.pos = nearest(i, this.panes?.length || 0); this.vel = 0; this.kick(); }
 
   pull(i, move = true) {
-    if (this.editing && i != null) return this.go(i); // in Edit, a pane is only brought to the front
     if (this.pulled != null) this.parts[this.pulled]?.classList.remove('pulled');
     this.pulled = i;
     if (i != null) { this.parts[i]?.classList.add('pulled'); if (move) this.go(i); }
@@ -902,15 +799,24 @@ export default class Home extends Feature {
   wire() {
     const sc = this.scene;
     sc.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || e.target.closest('button')) return;
+      if (e.button !== 0 || e.target.closest('button') || this.held) return;
       const pane = e.target.closest('.hm-pane');
-      const start = { x: e.clientX, pos: this.pos };
+      const start = { x: e.clientX, y: e.clientY, pos: this.pos };
       let moved = false; let last = { x: e.clientX, t: performance.now() };
       sc.setPointerCapture(e.pointerId);
+      this.lastPointer = e.pointerType;
       const unit = () => gapFor(this.storage.get('density', 0.5), this.parts[0]?.offsetWidth || 400);
+      // Held still, a song, album or collection lifts off the row (organising starts here).
+      const i0 = pane ? Number(pane.dataset.i) : -1;
+      const holdable = !this.query && ['song', 'album', 'collection'].includes(this.panes[i0]?.type);
+      let held = false;
+      const timer = holdable ? setTimeout(() => { if (!moved) { held = true; this.liftStart(i0, start); } }, HOLD_MS) : null;
       const mv = (ev) => {
+        if (held) { this.liftMove(ev, start); return; }
         const dx = ev.clientX - start.x;
+        if (!moved && Math.hypot(dx, ev.clientY - start.y) > SLOP) clearTimeout(timer);
         if (!moved && Math.abs(dx) < 5) return;
+        clearTimeout(timer);
         if (!moved) { moved = true; this.dragging = true; if (this.pulled != null) this.pull(null, false); sc.classList.add('dragging'); }
         const now = performance.now();
         const v = -((ev.clientX - last.x) / unit()) / Math.max(0.001, (now - last.t) / 1000);
@@ -921,6 +827,8 @@ export default class Home extends Feature {
       };
       const up = (ev) => {
         sc.removeEventListener('pointermove', mv); sc.removeEventListener('pointerup', up); sc.removeEventListener('pointercancel', up);
+        clearTimeout(timer);
+        if (held) { this.liftEnd(ev); return; }
         sc.classList.remove('dragging');
         if (moved) {
           this.dragging = false;
@@ -931,11 +839,19 @@ export default class Home extends Feature {
         if (ev.type !== 'pointerup') return;
         if (!pane) { if (this.pulled != null) this.pull(null); return; }
         const i = Number(pane.dataset.i);
-        if (this.editing) { this.go(i); return; }
         if (this.panes[i]?.type === 'new') { this.go(i); this.create(); return; }
         if (i === this.pulled) this.openPane(i); else this.pull(i);
       };
       sc.addEventListener('pointermove', mv); sc.addEventListener('pointerup', up); sc.addEventListener('pointercancel', up);
+    });
+    // While a pane is held, the finger moves it, never the page.
+    sc.addEventListener('touchmove', (e) => { if (this.held && e.cancelable) e.preventDefault(); }, { passive: false });
+    // Right-click opens a pane's menu. (A long press on a phone is the hold, not this.)
+    sc.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (this.lastPointer !== 'mouse' && this.lastPointer != null && e.pointerType !== 'mouse') return;
+      const pane = e.target.closest('.hm-pane');
+      if (pane) paneMenu(this, Number(pane.dataset.i), { x: e.clientX, y: e.clientY });
     });
     sc.addEventListener('pointerover', (e) => this.hover(e.target.closest('.hm-pane'), true));
     sc.addEventListener('pointerout', (e) => { const p = e.target.closest('.hm-pane'); if (p && !p.contains(e.relatedTarget)) this.hover(p, false); });
@@ -951,6 +867,74 @@ export default class Home extends Feature {
     }, { passive: false });
   }
 
+  // ---- Holding a pane ----
+
+  heldIndex() { return this.held ? this.panes.findIndex((p) => this.key_(p) === this.held.key) : -1; }
+
+  liftStart(i, start) {
+    const p = this.panes[i];
+    if (!p) return;
+    if (this.pulled != null) this.pull(null, false);
+    this.go(i);
+    // One place along the row is the distance between this pane and its neighbour on the screen.
+    const a = this.parts[i]?.getBoundingClientRect(); const b = (this.parts[i + 1] || this.parts[i - 1])?.getBoundingClientRect();
+    const unit = a && b ? Math.max(36, Math.abs(b.left - a.left)) : 60;
+    this.held = { key: this.key_(p), used: 0, moved: false, unit, x: start.x, y: start.y };
+    for (const s of this.slats) s.hover = false;
+    navigator.vibrate?.(12);
+    this.root.classList.add('holding');
+    this.parts[i]?.classList.add('lifted');
+    showTray(this, p);
+    this.kick();
+  }
+
+  liftMove(ev, start) {
+    const h = this.held;
+    if (!h) return;
+    h.x = ev.clientX; h.y = ev.clientY;
+    const dx = ev.clientX - start.x; const dy = ev.clientY - start.y;
+    const unit = h.unit;
+    if (Math.hypot(dx, dy) > SLOP) h.moved = true;
+    const node = this.parts[this.heldIndex()];
+    node?.style.setProperty('--ly', `${Math.max(-60, Math.min(dy, window.innerHeight * 0.4)).toFixed(0)}px`);
+    // Over the tray the pane is being dropped, not moved.
+    if (trayHit(this, ev.clientX, ev.clientY)) { this.edgeStep(0); return; }
+    // Held near either edge of the window, it keeps moving that way, a place at a time.
+    const edge = Math.min(48, window.innerWidth * 0.1);
+    this.edgeStep(ev.clientX < edge ? -1 : ev.clientX > window.innerWidth - edge ? 1 : 0);
+    let n = stepsFor(dx, unit, h.used);
+    while (n !== 0) {
+      const dir = Math.sign(n);
+      if (!this.moveSong(dir)) { h.used = stepsFor(dx, unit, 0); break; }
+      h.used += dir; n -= dir; h.shifted = true;
+    }
+  }
+
+  edgeStep(dir) {
+    const h = this.held;
+    if (!h || h.edge === dir) return;
+    h.edge = dir;
+    clearInterval(h.timer);
+    if (dir) h.timer = setInterval(() => { if (this.held === h && this.moveSong(dir)) { h.moved = true; h.shifted = true; } }, 420);
+  }
+
+  liftEnd(ev) {
+    const h = this.held;
+    if (!h) return;
+    clearInterval(h.timer);
+    const hit = ev.type === 'pointerup' ? trayHit(this, ev.clientX, ev.clientY) : null;
+    const i = this.heldIndex();
+    const node = this.parts[i];
+    this.held = null;
+    this.root.classList.remove('holding');
+    node?.classList.remove('lifted');
+    node?.style.removeProperty('--ly');
+    hideTray(this);
+    if (hit) dropOn(this, hit);
+    else if (!h.moved && ev.type === 'pointerup' && i >= 0) paneMenu(this, i); // held and let go
+
+  }
+
   hover(node, on) {
     if (!node || this.dragging) return;
     const s = this.slats[Number(node.dataset.i)];
@@ -958,15 +942,17 @@ export default class Home extends Feature {
   }
 
   key(e) {
-    if (!this.root?.isConnected || !this.root.getClientRects().length || this.use('room')?.current || document.querySelector('dialog[open]')) return;
+    if (!this.root?.isConnected || !this.root.getClientRects().length || this.use('room')?.current || document.querySelector('dialog[open]') || this.sheet || this.held) return;
     if (e.target.matches?.('input, textarea, select, [contenteditable]')) { if (e.key === 'Escape') e.target.blur(); return; }
     // Space never also presses the button that happens to have focus.
     if (e.key === ' ' && e.target.matches?.('button')) e.target.blur();
     const n = this.panes?.length || 0;
     const f = this.pulled ?? nearest(this.target, n);
     const step = (dir) => this.step(dir);
-    if (this.editing && e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); this.moveSong(e.key === 'ArrowLeft' ? -1 : 1); return; }
-    if (this.editing && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); this.edit(false); return; }
+    // Alt+← / → moves the song in front along the row (or within its album); the context-menu key opens its menu.
+    if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); if (this.pulled != null) this.pull(null, false); this.moveSong(e.key === 'ArrowLeft' ? -1 : 1); return; }
+    if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const r = this.parts[f]?.getBoundingClientRect(); paneMenu(this, f, r ? { x: r.left + r.width / 2, y: r.top + r.height / 3 } : null); return; }
+    if (e.key === 'l' || e.key === 'L') { if (e.metaKey || e.ctrlKey || e.altKey) return; e.preventDefault(); this.library(); return; }
     if (e.key === 'Escape' && this.pulled != null) this.pull(null);
     else if (e.key === 'Escape' && this.focus) this.setFocus(null);
     else if (e.key === 'Enter') { if (this.panes[f]?.type === 'new') this.create(); else if (this.pulled === f) this.openPane(f); else this.pull(f); }
@@ -974,7 +960,7 @@ export default class Home extends Feature {
     else if (e.key === 'ArrowLeft') step(-1);
     else if (e.key === 'Home') this.go(0);
     else if (e.key === 'End') this.go(n - 1);
-    else if (e.key === '/') { e.preventDefault(); this.search.focus(); return; }
+    else if (e.key === '/') { e.preventDefault(); this.openSearch(true); return; }
     else if (e.key === ' ') { if (e.repeat) { e.preventDefault(); return; } if (this.player?.state.playing) this.player.pause(); else if (this.panes[f]?.room?.finished) this.playDraft(this.panes[f].room); }
     else return;
     e.preventDefault();
@@ -1032,10 +1018,14 @@ export default class Home extends Feature {
   lookSettings() {
     const dens = Number(this.storage.get('density', 0.5));
     const out = el('output', { class: 'hm-dens-v' }, densityName(dens));
-    return el('label', { class: 'hm-dens' }, el('span', {}, el('b', {}, 'Pane density'), el('small', {}, 'How close the songs stand on Home.')),
+    const density = el('label', { class: 'hm-dens' }, el('span', {}, el('b', {}, 'Pane density'), el('small', {}, 'How close the songs stand on Home.')),
       el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: dens, 'aria-label': 'Pane density',
         oninput: (e) => { const v = Number(e.target.value); this.storage.set('density', v); out.textContent = densityName(v); this.kick(); } }),
       out);
+    const dof = el('label', { class: 'hm-dens hm-dof' }, el('span', {}, el('b', {}, 'Depth of field'), el('small', {}, 'Songs further back soften, so the one in front reads clearly.')),
+      el('input', { type: 'checkbox', checked: this.storage.get('dof', true) !== false, 'aria-label': 'Depth of field',
+        onchange: (e) => { this.storage.set('dof', e.target.checked); this.kick(); } }));
+    return el('div', { class: 'hm-look' }, density, dof);
   }
 
   // Quick capture into Unsorted, without leaving Home.

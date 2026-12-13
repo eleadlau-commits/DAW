@@ -107,7 +107,14 @@ export function makeStrip(api) {
         api.peaks(item.media, Math.min(1200, Math.round(W / 3))).then((p) => drawWave(wave, p, W, STRIP_H));
       }
     },
-    playing(isPlaying) { play.replaceChildren(icon(isPlaying ? 'pause' : 'play')); node.classList.toggle('playing', isPlaying); },
+    // Called on every frame while anything plays: the icon is swapped only when it changes, or a
+    // press on the button would lose its target between down and up and never click (v0.17.1).
+    playing(isPlaying) {
+      if (node.classList.contains('playing') === isPlaying && play.dataset.drawn) return;
+      play.dataset.drawn = '1';
+      play.replaceChildren(icon(isPlaying ? 'pause' : 'play'));
+      node.classList.toggle('playing', isPlaying);
+    },
     playhead(t, seconds) {
       if (t == null || !(seconds > 0) || t < 0 || t > seconds) { head.hidden = true; return; }
       head.hidden = false;

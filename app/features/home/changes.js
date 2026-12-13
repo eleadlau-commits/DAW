@@ -3,11 +3,24 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
-  { v: '0.19.0', date: '2026-12-13', notes: [
+  { v: '0.21.0', date: '2026-12-13', notes: [
     'Albums hold together on Home: an open album is a bay. Its songs are smoked glass held top and foot by the album\'s dark frame, numbered in the album\'s order, closer together, with a gap before and after, so they no longer look like loose songs.',
-    'The album page: click a pulled-out album plate again (or press Album page on it) to see that album alone, its plate and its songs. The dark line at the top, Esc, or clicking the plate again goes back to every song.',
-    'Sharing keeps an album whole: each song now carries its place in the album, so the album arrives in the same order for the person you share it with (and in .ripple files). Albums made before are numbered once, in today\'s order.',
+    'The album page: click (or tap) a pulled-out album plate again, or press Album page on it, to see that album alone: its plate and its songs. The dark line at the top, Esc, or the plate again goes back to every song.',
+    'Sharing keeps an album whole: each song now carries its place in the album, so the album arrives in the same order for the person you share it with, and in .ripple files. Albums made before are numbered once, in today\'s order.',
     'Fixed: opening a .ripple file and choosing Keep both did nothing. Copies of an album\'s songs now become an album of their own, "(copy)", with its cover, beside the original.'] },
+  { v: '0.20.0', date: '2026-12-13', notes: [
+    'Press and hold to organise Home. Hold a song, album or collection and it lifts off the row: slide it left or right to move it, or drop it on the tray below to put it in an album (or a collection), start a new one, take it out, or delete it. There is no Edit mode any more.',
+    'Hold and let go (or right-click) for a pane\'s own menu: open, rename, album or collection, colour, share, save as a file, delete or unmake.',
+    'The Library is now a sheet: on a phone it rises from the bottom and is pulled down to close. Hold a song and drag it onto an album with your finger (dragging there didn\'t work on phones before), or an album onto a collection. Select ticks several songs or whole albums to put them in an album, share, save or delete together. Press L to open it.',
+    'A calmer top bar: the menu, search and the Library. On a phone the wordmark sits in the middle and search opens from a button. Account is in the menu.',
+    'Alt+\u2190 / \u2192 moves the song in front at any time; the context-menu key (or Shift+F10) opens its menu.'] },
+  { v: '0.18.0', date: '2026-12-13', notes: [
+    'Home: song names are much easier to read. They are larger and heavier, set tighter so the letters join into words, ink-dark on every pane (coloured songs and Unsorted too), and each stands on a soft frosted band along its pane\'s edge so nothing on the panes behind shows through the letters.',
+    'Home: depth. The panes further back turn milky and nearly solid, so you no longer see every pane stacked behind them, and what is written on them softens; the song in front stays clear and every name stays sharp. Switch it off in Settings, Look (Depth of field).',
+    'One type system: names in capitals use the same sizes and letter spacing across the app (the caption under the row, Add a song, albums and collections).'] },
+  { v: '0.17.1', date: '2026-12-13', notes: [
+    'Fixed: the play button on a recording in a song room often ignored presses, above all while something else was playing (its icon was redrawn on every frame, so a press lost its target). It now answers on the first press.',
+    'The recording play button stays at least 14 pixels on screen when the canvas is zoomed far out, and takes presses a little around it too, so it is easy to hit with a trackpad.'] },
   { v: '0.17.0', date: '2026-12-09', notes: [
     'Collections: a much thicker, darker block holding albums, its depth striped with the albums\' edges. It opens into its albums and folds back into one block like an album does. In Edit, put an album in a collection or start a new one; rename, move or unmake a collection.',
     'Library (beside Edit): the plain folder tree of collections, albums and songs, in the glass and plate look. Click anything to go straight to it (its album and collection open on the way); drag a song onto an album or an album onto a collection to move it.',
