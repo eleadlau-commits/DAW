@@ -114,7 +114,7 @@ export default class Room extends Feature {
     this.timeEl = el('span', { class: 'rp-time' }, '0:00');
     // The top bar's play plays the song's draft (its finished track), as the pane's play mark does
     // on Home; grey while the song has no draft.
-    this.playBtn = el('button', { type: 'button', class: 'rp-play', title: 'Play the draft', 'aria-label': 'Play the draft', onclick: () => this.playFinished() }, icon('play'));
+    this.playBtn = el('button', { type: 'button', class: 'rp-play', title: 'Play the draft', 'aria-label': 'Play the draft', onclick: () => this.topPlay() }, icon('play'));
     this.tools = {
       select: b('select', 'Select, move and turn (V): drag the round handle above a selection to turn it', () => this.setTool('select')),
       hand: b('hand', 'Pan the canvas (H, or hold Space)', () => this.setTool('hand')),
@@ -508,6 +508,14 @@ export default class Room extends Feature {
     this.player?.playRecording(id, same ? s.t : 0, takeId);
   }
 
+  // The top bar's play button: the draft when the song has one, otherwise the song's time scale.
+  topPlay() {
+    if (this.room?.finished) return this.playFinished();
+    const s = this.player?.state;
+    if (s?.playing && s.roomId !== this.cur.id) this.player.pause();
+    return this.playSong();
+  }
+
   playFinished() {
     const f = this.room?.finished;
     if (!f) return;
@@ -537,15 +545,15 @@ export default class Room extends Feature {
     const ruler = this.rulerNow();
     const songMode = s.mode === 'song' && s.roomId === room.id;
     const finMode = s.key === `finished:${room.id}`;
-    const draftOn = finMode && !!s.playing;
     const hasDraft = !!room.finished;
+    // With a draft the top play button plays the draft; without one it plays the song's time scale.
+    const draftOn = hasDraft ? finMode && !!s.playing : songMode && !!s.playing;
     const look = `${hasDraft}:${draftOn}`;
     if (this.playBtn.dataset.look !== look) {
       this.playBtn.dataset.look = look;
-      this.playBtn.disabled = !hasDraft;
       this.playBtn.replaceChildren(icon(draftOn ? 'pause' : 'play'));
       this.playBtn.classList.toggle('on', draftOn);
-      const tip = !hasDraft ? 'No draft yet: add a finished track in Properties' : draftOn ? 'Pause the draft' : 'Play the draft';
+      const tip = !hasDraft ? (draftOn ? 'Pause the song' : 'Play the song (no draft yet: its recordings on the time scale)') : draftOn ? 'Pause the draft' : 'Play the draft';
       this.playBtn.title = tip; this.playBtn.setAttribute('aria-label', tip);
     }
     this.timeEl.textContent = songMode || finMode || (s.mode === 'rec' && s.roomId === room.id) ? mmss(s.t) : '0:00';

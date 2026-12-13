@@ -4,9 +4,19 @@ Every version of Ripple, newest first. The app shows the same list from the vers
 (app/features/home/changes.js). Each merged change raises `version` in app/app.json and adds an entry
 to both. Release tags are `v<version>`; CI's `build-N` tags count builds.
 
-## 0.20.2 (2026-12-13)
+## 0.23.0 (2026-12-13)
 - Fixed: no sound on iPhones and iPads. With the ring/silent switch on silent, the phone muted everything Ripple played; Ripple now tells the phone it plays music, so you hear it like a music app (Safari 16.4 or later). Sound also wakes on your first touch, and comes back after a call, Siri or the lock screen.
 - If a phone can't play a recording's format, Ripple now says so, instead of saying there is nothing to play.
+
+## 0.22.0 (2026-12-13)
+- Recording clips have a new look: a light tint in the song's colour fading along the clip from its coloured start edge, and a round play ring sitting on that edge, half outside it, so it is easy to hit with a trackpad and never covers the sound. The name, takes and length sit below the clip. Drawn as a line still works as before.
+- Fixed: the play button at the top of a song room did nothing until the song had a draft, though it looked ready. Now it plays the song's recordings on the time scale when there is no draft yet, and the draft once there is one; press it again to pause.
+
+## 0.21.0 (2026-12-13)
+- Albums hold together on Home: an open album is a bay. Its songs are smoked glass held top and foot by the album's dark frame, numbered in the album's order, closer together, with a gap before and after, so they no longer look like loose songs.
+- The album page: click (or tap) a pulled-out album plate again, or press Album page on it, to see that album alone: its plate and its songs. The dark line at the top, Esc, or the plate again goes back to every song.
+- Sharing keeps an album whole: each song now carries its place in the album, so the album arrives in the same order for the person you share it with, and in .ripple files. Albums made before are numbered once, in today's order.
+- Fixed: opening a .ripple file and choosing Keep both did nothing. Copies of an album's songs now become an album of their own, "(copy)", with its cover, beside the original.
 
 ## 0.20.0 (2026-12-13)
 - Press and hold to organise Home. Hold a song, album or collection and it lifts off the row: slide it left or right to move it, or drop it on the tray below to put it in an album (or a collection), start a new one, take it out, or delete it. There is no Edit mode any more.

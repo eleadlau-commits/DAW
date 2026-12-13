@@ -1,5 +1,5 @@
 import { test, assert } from 'folio/testing';
-import { units, flatten, moveUnit, moveInAlbum, moveInCollection, allAlbums } from '../albums.js';
+import { units, flatten, moveUnit, moveInAlbum, moveInCollection, allAlbums, numbering, nextPlace } from '../albums.js';
 
 const s = (id, album = null, updated = 0) => ({ id, album, updated });
 const A = { id: 'a1', title: 'Night', cover: 'm1' };
@@ -36,4 +36,33 @@ test('a collection stands where its first album is, holding its albums', () => {
   assert.equal(allAlbums(u).length, 2);
   assert.deepEqual(moveInCollection(u, 'a2', -1), ['x', 'q', 'p', 'r', 'y']);
   assert.deepEqual(moveInAlbum(u, 'r', -1), ['x', 'r', 'p', 'q', 'y']);
+});
+
+test('an album keeps its own order (n), whatever order the songs arrive in', () => {
+  const a = (n) => ({ id: 'a1', title: 'Night', n });
+  // As on a partner's device: the songs came in last-first, interleaved with their own songs.
+  const u = units([s('z', a(3)), s('x'), s('y', a(2)), s('w', a(1))]);
+  assert.deepEqual(u[0].songs.map((r) => r.id), ['w', 'y', 'z']);
+  assert.deepEqual(flatten(u), ['w', 'y', 'z', 'x']);
+});
+
+test('songs with no place yet follow the numbered ones, in Home order', () => {
+  const u = units([s('p', A), s('q', { ...A, n: 1 }), s('r', A)]);
+  assert.deepEqual(u[0].songs.map((r) => r.id), ['q', 'p', 'r']);
+});
+
+test('numbering writes each album song its place, only where it changed', () => {
+  const B = { id: 'b1', title: 'Day' };
+  const rooms = [s('p', { ...A, n: 1 }), s('x'), s('q', { ...A, n: 5 }), s('m', B)];
+  assert.deepEqual(numbering(rooms), [['q', 2], ['m', 1]]);
+  assert.equal(nextPlace(rooms, 'a1'), 6);
+  assert.equal(nextPlace(rooms, 'none'), 1);
+});
+
+test('a song moved within its album keeps its new place once renumbered', () => {
+  const rooms = [s('p', { ...A, n: 1 }), s('q', { ...A, n: 2 })];
+  const ids = moveInAlbum(units(rooms), 'q', -1);
+  assert.deepEqual(ids, ['q', 'p']);
+  const by = new Map(rooms.map((r) => [r.id, r]));
+  assert.deepEqual(numbering(ids.map((id) => by.get(id))), [['q', 1], ['p', 2]]);
 });

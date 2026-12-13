@@ -132,9 +132,9 @@ function drawWave(canvas, peaks, W, H) {
   g.clearRect(0, 0, W, H);
   if (!peaks) return;
   g.fillStyle = getComputedStyle(canvas).color;
-  const n = peaks.length; const bw = W / n; const mid = H / 2 + 6;
+  const n = peaks.length; const bw = W / n; const mid = H / 2; // the name sits below the clip now
   for (let i = 0; i < n; i++) {
-    const h = Math.max(1, peaks[i] * (H - 18) * 0.5);
+    const h = Math.max(1, peaks[i] * (H - 10) * 0.5);
     g.fillRect(i * bw, mid - h, Math.max(1, bw - 1), h * 2);
   }
 }

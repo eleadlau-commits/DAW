@@ -704,6 +704,36 @@ html[data-skin="panes"] .rp-room.tinted .rp-left { background: var(--glass-face)
 .rp-cknot { stroke: #fff; stroke-width: calc(1.5px / var(--z, 1)); }
 .rp-stage.tool-comment, .rp-stage.tool-comment * { cursor: copy !important; }
 
+/* ===== A recording clip (E, 2026-12-13, look C "ring on the edge") =====
+   A light tint fading along the clip from its coloured start edge; a round play ring sits on that
+   edge, half outside it, big enough for a trackpad; the name, takes and length sit below. */
+.rp-room .rp-strip:not(.look-line) {
+  --kc: var(--tint, #5f9fb0);
+  overflow: visible; border: 0; border-left: 2px solid var(--kc); border-radius: 0 6px 6px 0; box-shadow: none;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--kc) 13%, transparent), color-mix(in srgb, var(--kc) 0%, transparent) 70%);
+}
+.rp-room .rp-strip:not(.look-line):hover { background: linear-gradient(90deg, color-mix(in srgb, var(--kc) 20%, transparent), color-mix(in srgb, var(--kc) 4%, transparent) 80%); }
+.rp-room .rp-strip:not(.look-line).sel { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--kc) 70%, transparent); }
+.rp-room .rp-strip:not(.look-line) .rp-wave { color: color-mix(in srgb, var(--kc) 55%, transparent); }
+.rp-room .rp-strip:not(.look-line).playing .rp-wave { color: color-mix(in srgb, var(--kc) 85%, #2a3037); }
+.rp-room .rp-strip:not(.look-line) .rp-sbar { top: calc(100% + 3px); height: 14px; padding: 0 0 0 22px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--text-2); }
+.rp-room .rp-strip:not(.look-line) .rp-sname { flex: 0 1 auto; font-weight: 500; text-shadow: none; }
+.rp-room .rp-strip:not(.look-line) .rp-sdur { letter-spacing: .06em; }
+.rp-room .rp-strip:not(.look-line) .rp-takes { background: none; color: var(--text-2); height: 14px; padding: 0 4px; letter-spacing: .04em; }
+.rp-room .rp-strip:not(.look-line) .rp-takes:hover { background: color-mix(in srgb, var(--kc) 20%, transparent); color: var(--text); }
+.rp-room .rp-strip:not(.look-line) .rp-splay {
+  position: absolute; left: -17px; top: -27px; width: 32px; height: 32px; border-radius: 50%; padding: 0;
+  background: #fff; border: 1.5px solid var(--kc); color: var(--kc); box-shadow: 0 3px 10px rgba(42, 48, 55, .12);
+  transform: translateY(-50%) scale(max(1, calc(.38 / var(--z, 1)))); transform-origin: center; transition: background .12s, box-shadow .12s;
+}
+.rp-room .rp-strip:not(.look-line) .rp-splay svg { width: 15px; height: 15px; fill: currentColor; stroke: none; margin-left: 2px; }
+.rp-room .rp-strip:not(.look-line) .rp-splay:hover { box-shadow: 0 0 0 4px color-mix(in srgb, var(--kc) 18%, transparent), 0 3px 10px rgba(42, 48, 55, .12); }
+.rp-room .rp-strip:not(.look-line) .rp-splay:hover svg { transform: none; }
+.rp-room .rp-strip:not(.look-line).playing .rp-splay { background: var(--kc); color: #fff; }
+.rp-room .rp-strip:not(.look-line).playing .rp-splay svg { margin-left: 0; }
+.rp-room .rp-strip:not(.look-line) .rp-splay::after { inset: -6px; }
+.rp-room .rp-strip:not(.look-line) .rp-sempty { inset: 6px 8px 6px 22px; }
+
 /* ===== A recording drawn as a line: its length, with a triangle to play it ===== */
 html[data-skin="panes"] .rp-strip.look-line, .rp-strip.look-line { background: transparent !important; border: 0 !important; box-shadow: none !important; }
 .rp-strip.look-line .rp-wave, .rp-strip.look-line .rp-sempty { visibility: hidden; }

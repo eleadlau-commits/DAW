@@ -37,8 +37,9 @@ export function unpack(text) {
 // A copy with fresh ids, so a file can be opened beside the room it came from. Every id that
 // points somewhere (anchors, takes, versions, tags, sections, comment layers and targets, files)
 // is changed the same way, so the copy still hangs together. Expects the current (format 2) shape.
-export function renew(bundle, newId) {
-  const map = new Map();
+// map: old id → new id; pass the same map for every song of one file, so an album's songs stay
+// one (new) album with one cover.
+export function renew(bundle, newId, map = new Map()) {
   const id = (old, prefix) => { if (old == null) return old; if (!map.has(old)) map.set(old, newId(prefix)); return map.get(old); };
   const r = bundle.room;
   const room = {
@@ -50,7 +51,12 @@ export function renew(bundle, newId) {
     layers: (r.layers || []).map((l) => ({ ...l, id: id(l.id, 'y') })),
     finished: r.finished ? { ...r.finished, media: id(r.finished.media, 'm') } : null,
   };
-  if (r.album?.cover) room.album = { ...r.album, cover: id(r.album.cover, 'm') };
+  if (r.album?.id) {
+    // A copy is an album of its own beside the original, not more songs in the original.
+    room.album = { ...r.album, id: id(r.album.id, 'al'), title: `${r.album.title || 'Untitled album'} (copy)` };
+    if (r.album.cover) room.album.cover = id(r.album.cover, 'm');
+    if (r.album.collection?.id) room.album.collection = { ...r.album.collection, id: id(r.album.collection.id, 'co') };
+  }
   delete room.shared; delete room.owner; delete room.members;
   const items = bundle.items.map((i) => {
     const out = { ...i, id: id(i.id, 'i'), room: room.id, tags: (i.tags || []).map((t) => id(t, 'g')) };
