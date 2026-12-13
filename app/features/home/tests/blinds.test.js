@@ -1,5 +1,5 @@
 import { test, assert } from 'folio/testing';
-import { lineLength, LINE_TOP, logShare, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf, arc, pullPath } from '../blinds.js';
+import { lineLength, LINE_TOP, logShare, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf, arc, pullPath, depthOf, filterOf } from '../blinds.js';
 
 test('length on a log scale', () => {
   // The play-line: starts 20% down, never runs off the pane, longer for longer songs.
@@ -66,4 +66,21 @@ test('slat angles: at rest, swinging, pulled out', () => {
   assert.equal(parting(3, 3, 1, 100), 0);
   assert.ok(parting(4, 3, 1, 100) > 0 && parting(2, 3, 1, 100) < 0);
   assert.ok(gapFor(1, 400) < gapFor(0, 400));
+});
+
+test('depth of field: the front stays sharp, the back softens, cheaply', () => {
+  // The front pane, its near neighbours' edge and a pulled pane are never blurred.
+  assert.equal(filterOf(depthOf(0)), '');
+  assert.equal(filterOf(depthOf(0.3)), '');
+  assert.equal(filterOf(depthOf(4, 1)), '');
+  // Further back is softer, in both directions, and capped.
+  assert.ok(depthOf(1).blur > 0 && depthOf(1).blur < depthOf(2).blur && depthOf(2).blur <= depthOf(3).blur);
+  assert.equal(depthOf(-2).blur, depthOf(2).blur);
+  assert.equal(depthOf(50).blur, 2.25);
+  assert.ok(depthOf(50).sat >= 0.6 && depthOf(50).sat < 1);
+  // Quarter-pixel steps: few distinct values, so the style changes rarely as the row glides.
+  const seen = new Set();
+  for (let d = 0; d <= 6; d += 0.01) seen.add(filterOf(depthOf(d)));
+  assert.ok(seen.size <= 12);
+  assert.ok([...seen].every((f) => f === '' || /^blur\(\d+(\.\d+)?px\) saturate\(\d(\.\d+)?\)$/.test(f)));
 });

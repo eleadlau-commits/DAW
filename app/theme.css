@@ -46,6 +46,12 @@
   --fs-m: 13.5px;  /* body, panels, fields */
   --fs-l: 15px;    /* lyrics, names */
   --fs-xl: 18px;   /* a title */
+  --fs-edge: 14px; /* a name set in capitals down an edge: Home's panes, Add a song */
+  /* One ladder of tracking, so spaced capitals read as words everywhere. Past about .2em the
+     letters stop joining into a word and become islands, which is what made Home's song names
+     hard to read (E, 2026-12-13). */
+  --track-cap: .16em;  /* capitals at label or edge size */
+  --track-wide: .24em; /* a short line of capitals standing on its own */
   --shape: 14px;
   --shape-btn: 10px;
   --shape-sm: 6px;

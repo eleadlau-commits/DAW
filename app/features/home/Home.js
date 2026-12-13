@@ -16,7 +16,7 @@
 
 import { Feature, ui, time } from 'folio';
 import { CHANGES } from './changes.js';
-import { lineLength, LINE_TOP, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf, arc, pullPath } from './blinds.js';
+import { lineLength, LINE_TOP, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf, arc, pullPath, depthOf, filterOf } from './blinds.js';
 import { wordmark } from './logo.js';
 import { units, moveUnit, moveInAlbum, moveInCollection, allAlbums } from './albums.js';
 
@@ -734,6 +734,7 @@ export default class Home extends Feature {
     const base = PW * 0.14;
     const R = Math.max(W * 0.3, PW * 1.05); // drawFloor uses the same
     const n = this.slats.length;
+    const dof = this.storage.get('dof', true) !== false;
     for (const [i, s] of this.slats.entries()) {
       const d = i - this.pos;
       const path = pullPath(s.pull);
@@ -756,6 +757,11 @@ export default class Home extends Feature {
       // pane's own opacity (one composited value), not a variable every child would restyle on.
       const op = ((1 - Math.min(0.55, Math.max(0, (Math.abs(x) - PW * 0.4) / W))) * s.shown).toFixed(3);
       if (op !== s.op) { s.node.style.opacity = op; s.op = op; }
+      // Depth of field: what is written on panes away from the front softens (blinds.js says how
+      // much), so it stops competing with the names; the names themselves stay sharp on every
+      // pane. The string changes only at quarter-pixel steps, so the style is rarely touched.
+      const fl = dof ? filterOf(depthOf(d, s.pull)) : '';
+      if (fl !== s.fl) { s.face ??= s.node.querySelector('.hm-face'); if (s.face) s.face.style.filter = fl; s.fl = fl; }
       // Each pane's near left edge stands in front of the far right edge of the one before, so later
       // panes are drawn over earlier ones. A pulled pane goes on top only once it has slid out from
       // under its neighbour, so nothing jumps.
@@ -944,10 +950,14 @@ export default class Home extends Feature {
   lookSettings() {
     const dens = Number(this.storage.get('density', 0.5));
     const out = el('output', { class: 'hm-dens-v' }, densityName(dens));
-    return el('label', { class: 'hm-dens' }, el('span', {}, el('b', {}, 'Pane density'), el('small', {}, 'How close the songs stand on Home.')),
+    const density = el('label', { class: 'hm-dens' }, el('span', {}, el('b', {}, 'Pane density'), el('small', {}, 'How close the songs stand on Home.')),
       el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: dens, 'aria-label': 'Pane density',
         oninput: (e) => { const v = Number(e.target.value); this.storage.set('density', v); out.textContent = densityName(v); this.kick(); } }),
       out);
+    const dof = el('label', { class: 'hm-dens hm-dof' }, el('span', {}, el('b', {}, 'Depth of field'), el('small', {}, 'Songs further back soften, so the one in front reads clearly.')),
+      el('input', { type: 'checkbox', checked: this.storage.get('dof', true) !== false, 'aria-label': 'Depth of field',
+        onchange: (e) => { this.storage.set('dof', e.target.checked); this.kick(); } }));
+    return el('div', { class: 'hm-look' }, density, dof);
   }
 
   // Quick capture into Unsorted, without leaving Home.
