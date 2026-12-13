@@ -96,7 +96,7 @@ export default class RoomFile extends Feature {
     d.setContent(
       ui.hint(`"${exists.title}" is already here. Replace it with the file's version, or keep both?`),
       el('div', { class: 'row', style: 'justify-content:flex-end;gap:8px;margin-top:12px' },
-        el('button', { type: 'button', class: 'btn', onclick: () => { d.close(); this.adopt(renew(bundle, this.m.newId)); } }, 'Keep both'),
+        el('button', { type: 'button', class: 'btn', onclick: () => { d.close(); this.adopt(renew(bundle, this.m.M.newId)); } }, 'Keep both'),
         el('button', { type: 'button', class: 'btn primary', onclick: () => { d.close(); this.adopt(bundle); } }, 'Replace')));
     d.open();
   }
@@ -116,16 +116,18 @@ export default class RoomFile extends Feature {
     const go = async (copy) => {
       for (const [id, f] of got.files) { try { await this.m.putMedia(id, new Blob([f.bytes], { type: f.mime })); } catch { /* skip a broken file */ } }
       let last = null;
+      // One map for the whole file: copied songs of one album stay one album, with one cover.
+      const map = new Map();
       for (const sn of songs) {
         let snap = sn;
         if (copy && this.m.room(sn.room.id)) {
           // A copy with fresh ids; its files are stored again under the new ids.
           const used = [...this.m.M.mediaOf({ rooms: [sn.room], items: sn.items, links: [], comments: [] }, sn.room.id)];
-          const fake = Object.fromEntries(used.map((id) => [id, {}]));
-          const r = renew({ ...sn, files: fake }, this.m.newId);
-          const renamed = Object.keys(r.files);
-          for (let i = 0; i < used.length; i++) { const f = got.files.get(used[i]); if (f) await this.m.putMedia(renamed[i], new Blob([f.bytes], { type: f.mime })); }
-          snap = r;
+          snap = renew({ ...sn, files: Object.fromEntries(used.map((id) => [id, {}])) }, this.m.M.newId, map);
+          for (const old of used) {
+            const f = got.files.get(old);
+            if (f && map.has(old) && !(await this.m.mediaBlob(map.get(old)))) await this.m.putMedia(map.get(old), new Blob([f.bytes], { type: f.mime }));
+          }
         }
         last = this.m.adopt(snap);
       }
