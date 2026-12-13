@@ -3,6 +3,12 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
+  { v: '0.20.0', date: '2026-12-13', notes: [
+    'Press and hold to organise Home. Hold a song, album or collection and it lifts off the row: slide it left or right to move it, or drop it on the tray below to put it in an album (or a collection), start a new one, take it out, or delete it. There is no Edit mode any more.',
+    'Hold and let go (or right-click) for a pane\'s own menu: open, rename, album or collection, colour, share, save as a file, delete or unmake.',
+    'The Library is now a sheet: on a phone it rises from the bottom and is pulled down to close. Hold a song and drag it onto an album with your finger (dragging there didn\'t work on phones before), or an album onto a collection. Select ticks several songs or whole albums to put them in an album, share, save or delete together. Press L to open it.',
+    'A calmer top bar: the menu, search and the Library. On a phone the wordmark sits in the middle and search opens from a button. Account is in the menu.',
+    'Alt+\u2190 / \u2192 moves the song in front at any time; the context-menu key (or Shift+F10) opens its menu.'] },
   { v: '0.17.0', date: '2026-12-09', notes: [
     'Collections: a much thicker, darker block holding albums, its depth striped with the albums\' edges. It opens into its albums and folds back into one block like an album does. In Edit, put an album in a collection or start a new one; rename, move or unmake a collection.',
     'Library (beside Edit): the plain folder tree of collections, albums and songs, in the glass and plate look. Click anything to go straight to it (its album and collection open on the way); drag a song onto an album or an album onto a collection to move it.',
