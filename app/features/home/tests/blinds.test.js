@@ -1,5 +1,5 @@
 import { test, assert } from 'folio/testing';
-import { lineLength, LINE_TOP, logShare, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf, arc, pullPath, depthOf, filterOf } from '../blinds.js';
+import { lineLength, LINE_TOP, logShare, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf, arc, pullPath, depthOf, filterOf, FOG_MOST } from '../blinds.js';
 
 test('length on a log scale', () => {
   // The play-line: starts 20% down, never runs off the pane, longer for longer songs.
@@ -83,4 +83,13 @@ test('depth of field: the front stays sharp, the back softens, cheaply', () => {
   for (let d = 0; d <= 6; d += 0.01) seen.add(filterOf(depthOf(d)));
   assert.ok(seen.size <= 12);
   assert.ok([...seen].every((f) => f === '' || /^blur\(\d+(\.\d+)?px\) saturate\(\d(\.\d+)?\)$/.test(f)));
+});
+
+test('fog: the back turns milky, nearly solid, the front and a pulled pane stay clear', () => {
+  assert.equal(depthOf(0).fog, 0);
+  assert.equal(depthOf(5, 1).fog, 0);
+  assert.ok(depthOf(1).fog > 0 && depthOf(1).fog < depthOf(2).fog);
+  assert.ok(depthOf(2).fog <= depthOf(3).fog && depthOf(3).fog <= FOG_MOST);
+  assert.equal(depthOf(50).fog, FOG_MOST);
+  assert.equal(depthOf(-2).fog, depthOf(2).fog);
 });

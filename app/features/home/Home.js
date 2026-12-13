@@ -452,7 +452,7 @@ export default class Home extends Feature {
   pane(p, i) {
     if (p.type === 'new') {
       return el('div', { class: 'hm-pane t-new', 'data-i': i },
-        el('div', { class: 'hm-glass' },
+        el('div', { class: 'hm-glass' }, el('div', { class: 'hm-fog', 'aria-hidden': 'true' }),
           el('div', { class: 'hm-addin' }, el('span', { class: 'hm-plus' }, icon('plus')), el('b', {}, 'Add a song'), el('small', {}, 'The end of the row'))));
     }
     if (p.type === 'album') return this.albumPlate(p, i);
@@ -512,7 +512,7 @@ export default class Home extends Feature {
         tints);
     }
     const node = el('div', { class: `hm-pane t-${p.type}${room.color ? ' tinted' : ''}${p.album ? ' in-album' : ''}${p.last ? ' album-end' : ''}`, 'data-i': i, 'data-room': room.id, style: room.color ? `--tint:${room.color}` : null },
-      el('div', { class: 'hm-glass' },
+      el('div', { class: 'hm-glass' }, el('div', { class: 'hm-fog', 'aria-hidden': 'true' }),
         el('h2', { class: 'hm-name' }, unsorted ? 'Unsorted' : room.title),
         face), pin);
     node.play = play;
@@ -755,13 +755,20 @@ export default class Home extends Feature {
       if (t !== s.t) { s.node.style.transform = t; s.t = t; }
       // Nearer the edges of the window the glass hazes, as depth does in a photograph. Set as the
       // pane's own opacity (one composited value), not a variable every child would restyle on.
-      const op = ((1 - Math.min(0.55, Math.max(0, (Math.abs(x) - PW * 0.4) / W))) * s.shown).toFixed(3);
+      // With depth on, the fog does the work, so the edges fade less (a see-through pane would let
+      // the ones behind show again).
+      const op = ((1 - Math.min(dof ? 0.25 : 0.55, Math.max(0, (Math.abs(x) - PW * 0.4) / W))) * s.shown).toFixed(3);
       if (op !== s.op) { s.node.style.opacity = op; s.op = op; }
       // Depth of field: what is written on panes away from the front softens (blinds.js says how
       // much), so it stops competing with the names; the names themselves stay sharp on every
       // pane. The string changes only at quarter-pixel steps, so the style is rarely touched.
-      const fl = dof ? filterOf(depthOf(d, s.pull)) : '';
+      const depth = dof ? depthOf(d, s.pull) : null;
+      const fl = depth ? filterOf(depth) : '';
       if (fl !== s.fl) { s.face ??= s.node.querySelector('.hm-face'); if (s.face) s.face.style.filter = fl; s.fl = fl; }
+      // Fog: further back, the glass turns milky and nearly solid, so the panes stacked behind it
+      // stop showing through. One layer's opacity: composited, not repainted.
+      const fog = depth ? String(depth.fog) : '0';
+      if (fog !== s.fogV) { s.fog ??= s.node.querySelector('.hm-fog'); if (s.fog) s.fog.style.opacity = fog; s.fogV = fog; }
       // Each pane's near left edge stands in front of the far right edge of the one before, so later
       // panes are drawn over earlier ones. A pulled pane goes on top only once it has slid out from
       // under its neighbour, so nothing jumps.

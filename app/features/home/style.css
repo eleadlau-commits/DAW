@@ -102,6 +102,12 @@ html[data-skin="panes"] {
 .hm-name { position: absolute; left: 14px; bottom: 26px; margin: 0; z-index: 3; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; max-height: calc(100% - 52px); overflow: hidden; text-overflow: ellipsis;
   font: 650 var(--fs-edge)/1 var(--font); letter-spacing: var(--track-cap); text-transform: uppercase; color: var(--text);
   text-shadow: 0 0 2px rgba(255, 255, 255, .9), 0 0 10px rgba(255, 255, 255, .8); }
+/* Fog: further back the glass turns milky, up to nearly solid (Home.js sets its opacity by depth),
+   so the panes stacked behind stop showing through, and what is written on it fades too. Under the name and its band. */
+.hm-fog { position: absolute; inset: 0; z-index: 2; opacity: 0; pointer-events: none; will-change: opacity;
+  background: linear-gradient(180deg, #f3f5f6, #eceff1 60%, #e6eaec); box-shadow: inset 1px 0 0 #fff; }
+.hm-pane.tinted .hm-fog { background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 8%, #f3f5f6), color-mix(in srgb, var(--tint) 10%, #e9edef)); }
+.hm-face { z-index: 1; }
 /* The band: a frost along the near edge, fading out before the pane's face begins. */
 .hm-pane:not(.t-album):not(.t-collection) .hm-glass::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 50px; z-index: 2; pointer-events: none;
   background: linear-gradient(90deg, rgba(250, 251, 252, .86), rgba(250, 251, 252, .62) 55%, rgba(250, 251, 252, 0)); }
@@ -163,7 +169,7 @@ html[data-skin="panes"] {
 
 /* The last pane: Add a song. It ends the row, so its far edge is drawn firmer. */
 .hm-pane.t-new .hm-glass { background: linear-gradient(90deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .16) 14%, rgba(255, 255, 255, .1)); box-shadow: var(--glass-rim), inset -3px 0 0 rgba(42, 48, 55, .2); }
-.hm-addin { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--text-2); }
+.hm-addin { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--text-2); }
 .hm-plus { width: 54px; height: 54px; border-radius: 50%; border: 1px solid rgba(42, 48, 55, .28); display: grid; place-items: center; transition: transform .3s var(--spring), background .3s; }
 .hm-plus svg { width: 22px; height: 22px; }
 .hm-pane.t-new:hover .hm-plus { transform: scale(1.08); background: rgba(255, 255, 255, .7); }

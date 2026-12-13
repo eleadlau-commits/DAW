@@ -6,7 +6,7 @@ to both. Release tags are `v<version>`; CI's `build-N` tags count builds.
 
 ## 0.18.0 (2026-12-13)
 - Home: song names are much easier to read. They are larger and heavier, set tighter so the letters join into words, ink-dark on every pane (coloured songs and Unsorted too), and each stands on a soft frosted band along its pane's edge so nothing on the panes behind shows through the letters.
-- Home: depth of field. What is written on the panes further back softens and greys a little, so the song in front reads clearly; every name stays sharp. Switch it off in Settings, Look, if you prefer.
+- Home: depth. The panes further back turn milky and nearly solid, so you no longer see every pane stacked behind them, and what is written on them softens; the song in front stays clear and every name stays sharp. Switch it off in Settings, Look (Depth of field).
 - One type system: names in capitals use the same sizes and letter spacing across the app (the caption under the row, Add a song, albums and collections).
 
 ## 0.17.0 (2026-12-09)
