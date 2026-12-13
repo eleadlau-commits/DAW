@@ -51,6 +51,9 @@ export default class Recorder extends Feature {
           error.show('This browser can\'t record. Record in your phone\'s voice memo app, then use Audio file.');
           return;
         }
+        // The player sets iPhones to 'playback' (heard with the silent switch on); the microphone
+        // needs the browser's own choice back.
+        try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch { /* older browsers */ }
         try {
           stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
         } catch (e) {

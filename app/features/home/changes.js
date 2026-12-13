@@ -3,6 +3,9 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
+  { v: '0.20.2', date: '2026-12-13', notes: [
+    'Fixed: no sound on iPhones and iPads. With the ring/silent switch on silent, the phone muted everything Ripple played; Ripple now tells the phone it plays music, so you hear it like a music app (Safari 16.4 or later). Sound also wakes on your first touch, and comes back after a call, Siri or the lock screen.',
+    'If a phone can\'t play a recording\'s format, Ripple now says so, instead of saying there is nothing to play.'] },
   { v: '0.20.0', date: '2026-12-13', notes: [
     'Press and hold to organise Home. Hold a song, album or collection and it lifts off the row: slide it left or right to move it, or drop it on the tray below to put it in an album (or a collection), start a new one, take it out, or delete it. There is no Edit mode any more.',
     'Hold and let go (or right-click) for a pane\'s own menu: open, rename, album or collection, colour, share, save as a file, delete or unmake.',

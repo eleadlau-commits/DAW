@@ -15,6 +15,7 @@ export default class Player extends Feature {
     this.m = this.use('material');
     this.buffers = new Map(); // mediaId → Promise<AudioBuffer|null>
     this.peakCache = new Map();
+    this.undecodable = new Set(); // media this browser could not decode (a format it does not play)
     this.listeners = new Set();
     this.st = { mode: null, roomId: null, itemId: null, takeId: null, key: null, t: 0, playing: false, end: 0 };
     this.sources = [];
@@ -34,6 +35,9 @@ export default class Player extends Feature {
       peaks: (mediaId, n = 200) => this.peaks(mediaId, n),
       duration: async (mediaId) => (await this.buffer(mediaId))?.duration ?? null,
     });
+    // iPhones and iPads: unlock sound on the first touch, so the first press of a play button is heard.
+    const unlock = () => { if (this.unlock()) for (const t of ['pointerdown', 'touchend', 'keydown']) window.removeEventListener(t, unlock, true); };
+    for (const t of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(t, unlock, true);
     this.on('material:changed', ({ room, quiet }) => {
       // A song playing while its timeline changes picks the change up where it is.
       if (!quiet && this.st.playing && this.st.mode === 'song' && this.st.roomId === room) this.playSong(room, this.now());
@@ -46,8 +50,30 @@ export default class Player extends Feature {
       if (!AC) return null;
       this.ac = new AC();
     }
-    if (this.ac.state === 'suspended') this.ac.resume().catch(() => {});
+    // 'suspended' before the first touch, 'interrupted' on iPhones after a call, Siri or the lock screen.
+    if (this.ac.state !== 'running' && this.ac.state !== 'closed') this.ac.resume().catch(() => {});
     return this.ac;
+  }
+
+  // Music, not a notification sound: on an iPhone with the ring/silent switch on silent, Web Audio is
+  // muted unless the page says it plays media (Safari 16.4+). Recording switches it back (see recorder).
+  session() {
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch { /* older browsers */ }
+  }
+
+  // Called inside a touch: wakes the audio context and plays one silent frame, which is what Safari
+  // needs before any later sound is heard. Returns true once sound is running.
+  unlock() {
+    this.session();
+    const ac = this.ctx();
+    if (!ac) return true;
+    try {
+      const src = ac.createBufferSource();
+      src.buffer = ac.createBuffer(1, 1, ac.sampleRate);
+      src.connect(ac.destination);
+      src.start(0);
+    } catch { /* nothing to unlock */ }
+    return ac.state === 'running';
   }
 
   buffer(mediaId) {
@@ -57,7 +83,14 @@ export default class Player extends Feature {
         const blob = await this.m.mediaBlob(mediaId);
         const ac = this.ctx();
         if (!blob || !ac) return null;
-        try { return await ac.decodeAudioData(await blob.arrayBuffer()); } catch { return null; }
+        const data = await blob.arrayBuffer();
+        try {
+          // Older Safari only has the callback form of decodeAudioData.
+          return await new Promise((ok, no) => { const p = ac.decodeAudioData(data, ok, no); if (p?.then) p.then(ok, no); });
+        } catch {
+          this.undecodable.add(mediaId);
+          return null;
+        }
       })());
     }
     return this.buffers.get(mediaId);
@@ -87,6 +120,7 @@ export default class Player extends Feature {
   }
 
   async begin(clips, from, st) {
+    this.session();
     const ac = this.ctx();
     if (!ac) { this.toast('This browser cannot play audio.'); return; }
     const token = (this.token = (this.token || 0) + 1);
@@ -107,7 +141,13 @@ export default class Player extends Feature {
       src.start(t0 + s.delay, s.offset, s.duration);
       this.sources.push(src);
     }
-    if (!replan.starts.length && !(st.end > from)) { this.toast(ready.length ? 'Nothing to play from here.' : 'Nothing to play yet: record something first.'); return; }
+    if (!replan.starts.length && !(st.end > from)) {
+      const cannot = loaded.some((c) => this.undecodable.has(c.media));
+      this.toast(ready.length ? 'Nothing to play from here.'
+        : cannot ? 'This device can\'t play this recording\'s format. Open the song on a computer, or update the phone\'s software.'
+          : 'Nothing to play yet: record something first.');
+      return;
+    }
     this.base = from;
     this.started = t0;
     this.st = { ...st, t: from, end, playing: true };
