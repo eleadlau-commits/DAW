@@ -3,6 +3,9 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
+  { v: '0.23.0', date: '2026-12-13', notes: [
+    'Fixed: no sound on iPhones and iPads. With the ring/silent switch on silent, the phone muted everything Ripple played; Ripple now tells the phone it plays music, so you hear it like a music app (Safari 16.4 or later). Sound also wakes on your first touch, and comes back after a call, Siri or the lock screen.',
+    'If a phone can\'t play a recording\'s format, Ripple now says so, instead of saying there is nothing to play.'] },
   { v: '0.22.0', date: '2026-12-13', notes: [
     'Recording clips have a new look: a light tint in the song\'s colour fading along the clip from its coloured start edge, and a round play ring sitting on that edge, half outside it, so it is easy to hit with a trackpad and never covers the sound. The name, takes and length sit below the clip. Drawn as a line still works as before.',
     'Fixed: the play button at the top of a song room did nothing until the song had a draft, though it looked ready. Now it plays the song\'s recordings on the time scale when there is no draft yet, and the draft once there is one; press it again to pause.'] },
