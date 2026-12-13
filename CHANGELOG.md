@@ -4,6 +4,12 @@ Every version of Ripple, newest first. The app shows the same list from the vers
 (app/features/home/changes.js). Each merged change raises `version` in app/app.json and adds an entry
 to both. Release tags are `v<version>`; CI's `build-N` tags count builds.
 
+## 0.19.0 (2026-12-13)
+- Albums hold together on Home: an open album is a bay. Its songs are smoked glass held top and foot by the album's dark frame, numbered in the album's order, closer together, with a gap before and after, so they no longer look like loose songs.
+- The album page: click a pulled-out album plate again (or press Album page on it) to see that album alone, its plate and its songs. The dark line at the top, Esc, or clicking the plate again goes back to every song.
+- Sharing keeps an album whole: each song now carries its place in the album, so the album arrives in the same order for the person you share it with (and in .ripple files). Albums made before are numbered once, in today's order.
+- Fixed: opening a .ripple file and choosing Keep both did nothing. Copies of an album's songs now become an album of their own, "(copy)", with its cover, beside the original.
+
 ## 0.17.0 (2026-12-09)
 - Collections: a much thicker, darker block holding albums, its depth striped with the albums' edges. It opens into its albums and folds back into one block like an album does. In Edit, put an album in a collection or start a new one; rename, move or unmake a collection.
 - Library (beside Edit): the plain folder tree of collections, albums and songs, in the glass and plate look. Click anything to go straight to it (its album and collection open on the way); drag a song onto an album or an album onto a collection to move it.

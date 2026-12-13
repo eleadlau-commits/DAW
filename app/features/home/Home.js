@@ -42,9 +42,8 @@ export default class Home extends Feature {
     this.pos = 0; this.vel = 0; this.target = 0;
     this.pulled = null;
     this.slats = [];
-    // How an open album holds its songs (a mock switch while E chooses): 'bay' | 'screen' | 'fan'.
-    this.look = this.storage.get('albumLook', 'bay');
-    this.focus = this.look === 'screen' ? this.storage.get('focus', null) : null;
+    // The album page: one album alone on Home (its id), or null for every song.
+    this.focus = null;
     // One look for the whole app: rooms, menus and dialogs key their glass styling off this.
     document.documentElement.dataset.skin = 'panes';
     // Albums made before songs carried their place: number them once, in today's order.
@@ -74,7 +73,7 @@ export default class Home extends Feature {
 
   mount(container) {
     this.search = el('input', { type: 'search', class: 'hm-search', placeholder: 'Search songs and lyrics', 'aria-label': 'Search songs and lyrics',
-      oninput: (e) => { this.query = e.target.value.trim().toLowerCase(); this.pulled = null; if (this.editing) this.edit(false); this.draw(); this.jump(0); } });
+      oninput: (e) => { this.query = e.target.value.trim().toLowerCase(); this.pulled = null; this.focus = null; if (this.editing) this.edit(false); this.draw(); this.jump(0); } });
     this.libBtn = el('button', { type: 'button', class: 'hm-edit hm-libbtn', title: 'Library: every collection, album and song as folders', onclick: () => this.library() }, 'Library');
     this.editBtn = el('button', { type: 'button', class: 'hm-edit', title: 'Edit Home: reorder, rename or delete songs', 'aria-pressed': 'false', onclick: () => this.edit(!this.editing) }, 'Edit');
     this.row = el('div', { class: 'hm-row' });
@@ -174,6 +173,7 @@ export default class Home extends Feature {
     if (q) { for (const r of songs) out.push({ type: 'song', room: r }); return out; } // a search shows songs only
     // The album screen: an opened album stands alone, its plate first, then only its songs.
     const focused = this.focus ? allAlbums(units(songs)).find((a) => a.id === this.focus) : null;
+    if (this.focus && !focused) this.focus = null; // the album is gone
     if (focused) {
       out.push({ type: 'album', album: focused, folded: false, focus: true });
       focused.songs.forEach((r, k) => out.push({ type: 'song', room: r, album: focused, n: k + 1, last: k === focused.songs.length - 1 }));
@@ -184,7 +184,7 @@ export default class Home extends Feature {
     // album is folded into its plate).
     const folded = new Set(this.storage.get('folded', []));
     const album = (u, collection = null) => {
-      const shut = this.look === 'screen' || folded.has(u.id);
+      const shut = folded.has(u.id);
       out.push({ type: 'album', album: u, folded: shut, collection });
       if (!shut) u.songs.forEach((r, k) => out.push({ type: 'song', room: r, album: u, n: k + 1, last: k === u.songs.length - 1 }));
     };
@@ -450,7 +450,6 @@ export default class Home extends Feature {
     this.panes = this.list();
     this.parts = this.panes.map((p, i) => this.pane(p, i));
     this.u = this.spacing(this.panes);
-    this.root.dataset.look = this.look;
     this.root.classList.toggle('focused', !!this.focus);
     this.drawBanner();
     // Each slat keeps its motion across redraws, so a change never makes the row jump.
@@ -484,18 +483,13 @@ export default class Home extends Feature {
   spacing(panes) {
     const u = [];
     let at = 0;
-    const look = this.focus ? 'screen' : this.look;
     for (const [i, p] of panes.entries()) {
       const prev = panes[i - 1];
       let step = i ? 1 : 0;
-      if (i && look === 'bay') {
+      if (i && !this.focus) {
         if (p.type === 'album' && !p.folded) step += 1.1; // a gap before the bay
         if (p.album && prev && (prev.album === p.album || prev.album?.id === p.album.id || (prev.type === 'album' && prev.album.id === p.album.id))) step = 0.85; // closer inside
         if (prev?.last && !p.album) step += 1.1; // and after it
-      }
-      if (i && look === 'fan') {
-        if (p.album) step = 0.32; // the songs fan from the plate
-        if (prev?.last && !p.album) step += 0.5;
       }
       at += step;
       u.push(at);
@@ -514,7 +508,7 @@ export default class Home extends Feature {
     return u[k] + (u[k + 1] - u[k]) * f;
   }
 
-  // The album screen's top line: back to every song, and the album's name.
+  // The album page's own line: back to every song, and the album's name.
   drawBanner() {
     if (!this.banner) {
       this.banner = el('div', { class: 'hm-banner' });
@@ -529,8 +523,8 @@ export default class Home extends Feature {
   }
 
   setFocus(id) {
+    if (id && this.query) { this.search.value = ''; this.query = ''; }
     this.focus = id;
-    this.storage.set('focus', id);
     this.pulled = null;
     this.draw();
     this.jump(id ? 1 : this.panes.findIndex((p) => p.type === 'album'));
@@ -621,7 +615,8 @@ export default class Home extends Feature {
       el('div', { class: 'hm-acount' }, `${n} song${n === 1 ? '' : 's'}`),
       el('ol', { class: 'hm-alist' }, a.songs.slice(0, 8).map((r) => el('li', {}, r.title))),
       el('div', { class: 'hm-quick' },
-        act(p.folded ? 'Open the album' : 'Fold into one plate', () => this.fold(a.id)),
+        p.focus ? act('Back to every song', () => this.setFocus(null)) : act('Album page', () => this.setFocus(a.id)),
+        p.focus ? null : act(p.folded ? 'Unfold in the row' : 'Fold into one plate', () => this.fold(a.id)),
         act('Share the album', () => this.shareAlbum(a)),
         act('Save as a file', () => this.saveFile(a.songs, a.title, 'album')),
         act(a.cover ? 'Change cover' : 'Choose a cover', () => this.chooseCover(a))));
@@ -664,6 +659,7 @@ export default class Home extends Feature {
   reveal(key, { pull = false } = {}) {
     if (this.editing) this.edit(false);
     if (this.query) { this.search.value = ''; this.query = ''; }
+    this.focus = null;
     const list = units(this.songOrder());
     const folded = new Set(this.storage.get('folded', []));
     const open = (id) => folded.delete(id);
@@ -772,7 +768,7 @@ export default class Home extends Feature {
       const room = p.room; const method = this.m.method(room.method);
       parts = [el('b', {}, room.title), el('span', {}, [method?.name, `worked on ${time.ago ? time.ago(room.updated) : new Date(room.updated).toLocaleDateString()}`, room.shared ? 'shared' : null].filter(Boolean).join(' · '))];
     }
-    const again = p?.type === 'album' || p?.type === 'collection' ? (p.folded ? `Click again to open the ${p.type}` : 'Click again to fold it') : 'Click again to open';
+    const again = p?.type === 'album' ? (p.focus ? 'Click again for every song' : 'Click again for the album page') : p?.type === 'collection' ? (p.folded ? 'Click again to open the collection' : 'Click again to fold it') : 'Click again to open';
     const line = el('div', { class: 'hm-info-line' }, parts, p && p.type !== 'new' ? el('small', {}, this.pulled === i ? again : 'Click to pull out') : null);
     // The words cross-fade rather than snap.
     for (const old of [...this.info.children]) { old.classList.add('out'); setTimeout(() => old.remove(), 260); }
@@ -972,6 +968,7 @@ export default class Home extends Feature {
     if (this.editing && e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); this.moveSong(e.key === 'ArrowLeft' ? -1 : 1); return; }
     if (this.editing && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); this.edit(false); return; }
     if (e.key === 'Escape' && this.pulled != null) this.pull(null);
+    else if (e.key === 'Escape' && this.focus) this.setFocus(null);
     else if (e.key === 'Enter') { if (this.panes[f]?.type === 'new') this.create(); else if (this.pulled === f) this.openPane(f); else this.pull(f); }
     else if (e.key === 'ArrowRight') step(1);
     else if (e.key === 'ArrowLeft') step(-1);
@@ -991,7 +988,8 @@ export default class Home extends Feature {
     const p = this.panes[i];
     if (!p) return;
     if (p.type === 'new') return this.create();
-    if (p.type === 'album') { this.pull(null, false); if (this.look === 'screen') return this.setFocus(p.focus ? null : p.album.id); return this.fold(p.album.id); }
+    // An album opens into its page, as a song opens into its room; on the page, it leads back.
+    if (p.type === 'album') { this.pull(null, false); return this.setFocus(p.focus ? null : p.album.id); }
     if (p.type === 'collection') { this.pull(null, false); return this.fold(p.collection.id); }
     const room = this.use('room');
     if (!room) return this.toast('The room view is switched off.');
