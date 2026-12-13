@@ -316,9 +316,6 @@ dialog .hm-confirm-row .btn.danger { background: #a2463c !important; color: #fff
 /* Folded: the songs' edges stacked behind the plate. */
 .hm-stack { position: absolute; inset: -3% -2px 0 auto; width: 100%; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .3s; }
 .hm-pane.t-album.folded .hm-stack { opacity: 1; box-shadow: 7px 0 0 -1px rgba(42, 48, 55, .55), 13px 0 0 -2px rgba(42, 48, 55, .32), 19px 0 0 -3px rgba(42, 48, 55, .18); }
-/* Songs in an open album: a dark sill along their foot ties them to the plate. */
-.hm-pane.in-album .hm-glass { box-shadow: var(--glass-rim), inset 0 -4px 0 rgba(22, 25, 28, .55); }
-.hm-pane.in-album.pulled .hm-glass { box-shadow: var(--glass-rim), inset 0 -4px 0 rgba(22, 25, 28, .55), 0 0 0 1px rgba(255, 255, 255, .95), 0 0 26px 4px rgba(255, 255, 255, .9), 0 0 70px 14px rgba(255, 255, 255, .55), 0 40px 90px -30px rgba(42, 48, 55, .28); }
 
 /* ---- Collections: a much thicker block of albums ----
    Darker and taller still than an album, with its depth showing as a side face striped with the
@@ -364,6 +361,28 @@ dialog .hm-confirm-row .btn.danger { background: #a2463c !important; color: #fff
 .hm-top, .hm-scroll, .hm-info, .hm-nav { z-index: 6000; }
 .hm-top { pointer-events: none; }
 .hm-top > * { pointer-events: auto; }
+
+/* ---- An open album holds its songs ----
+   In the row, an album is a bay: its songs are smoked glass held top and foot by the album's dark
+   frame, numbered, closer together, with a gap on each side. The album page shows it alone. */
+.hm-tn { position: absolute; left: 12px; top: 2px; font: 600 var(--fs-xs)/1 var(--font); letter-spacing: .12em; color: rgba(244, 246, 247, .8); z-index: 1; }
+.hm-pane.in-album .hm-glass { background: linear-gradient(90deg, rgba(58, 64, 70, .30), rgba(40, 45, 50, .16) 16%, rgba(40, 45, 50, .12) 70%, rgba(58, 64, 70, .24)); }
+.hm-pane.in-album .hm-fog { background: linear-gradient(180deg, #6a7177, #5a6167 60%, #50575d); box-shadow: none; } /* far off, an album's songs haze to smoke, not mist */
+/* The album's frame, top and foot (and its closing edge on the last song), above the glass and the fog. */
+.hm-pane.in-album::before { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-top: 12px solid #1b1f23; border-bottom: 6px solid #1b1f23; }
+.hm-pane.in-album.album-end::before { border-right: 8px solid #1b1f23; }
+.hm-pane.in-album .hm-tn { z-index: 4; }
+.hm-pane.in-album.pulled .hm-glass { background: color-mix(in srgb, #2a3035 12%, var(--frost)); }
+
+/* The album page: a dark line names the album and leads back to every song. */
+.hm-banner { position: absolute; left: 32px; top: 104px; display: flex; align-items: baseline; gap: 16px; z-index: 30;
+  padding: 10px 22px 10px 10px; border-radius: 10px; background: #16191c; color: rgba(244, 246, 247, .9); box-shadow: 0 18px 40px -18px rgba(10, 12, 14, .55); }
+.hm-banner[hidden] { display: none; }
+.hm-banner b { font: 600 var(--fs-s) var(--font); letter-spacing: .3em; text-transform: uppercase; }
+.hm-banner span { font-size: var(--fs-xs); color: rgba(244, 246, 247, .6); }
+.hm-back { border: 1px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .08); color: #f2f4f5; border-radius: 7px; padding: 6px 12px; font: 500 var(--fs-xs) var(--font); cursor: pointer; }
+.hm-back:hover { background: rgba(255, 255, 255, .16); }
+@media (max-width: 640px) { .hm-banner { left: 12px; right: 12px; top: 72px; } }
 
 /* ---- Press and hold (hold.js, organise.js) ----
    A held pane lifts off the row and glows; the rest of the row steps back; a tray of places to

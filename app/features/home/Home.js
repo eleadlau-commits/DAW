@@ -18,7 +18,7 @@ import { Feature, ui, time } from 'folio';
 import { CHANGES } from './changes.js';
 import { lineLength, LINE_TOP, nearest, within, spring, ease, restFor, slatAngle, parting, gapFor, slideOut, shareOf, posOf, arc, pullPath, depthOf, filterOf } from './blinds.js';
 import { wordmark } from './logo.js';
-import { units, moveUnit, moveInAlbum, moveInCollection, allAlbums } from './albums.js';
+import { units, moveUnit, moveInAlbum, moveInCollection, allAlbums, numbering, nextPlace } from './albums.js';
 import { icon } from './icons.js';
 import { HOLD_MS, SLOP, stepsFor } from './hold.js';
 import { paneMenu, showTray, hideTray, trayHit, dropOn, library } from './organise.js';
@@ -36,8 +36,16 @@ export default class Home extends Feature {
     this.pos = 0; this.vel = 0; this.target = 0;
     this.pulled = null;
     this.slats = [];
+    // The album page: one album alone on Home (its id), or null for every song.
+    this.focus = null;
     // One look for the whole app: rooms, menus and dialogs key their glass styling off this.
     document.documentElement.dataset.skin = 'panes';
+    // Albums made before songs carried their place: number them once, in today's order.
+    // Only albums with no numbers at all, so a partner's numbering that already arrived wins.
+    this.storage.once('albumPlaces', () => {
+      const numbered = new Set(this.m.rooms().filter((r) => Number.isFinite(r.album?.n)).map((r) => r.album.id));
+      this.renumber(this.songOrder().filter((r) => r.album?.id && !numbered.has(r.album.id)));
+    });
     this.add('settings', { id: 'look', title: 'Look', order: 5, render: () => this.lookSettings() });
     this.add('views', {
       id: 'home', label: 'Songs', icon: 'home', order: 10, start: true, hideTitle: true,
@@ -59,7 +67,7 @@ export default class Home extends Feature {
 
   mount(container) {
     this.search = el('input', { type: 'search', class: 'hm-search', placeholder: 'Search songs and lyrics', 'aria-label': 'Search songs and lyrics',
-      oninput: (e) => { this.query = e.target.value.trim().toLowerCase(); this.pulled = null; this.draw(); this.jump(0); } });
+      oninput: (e) => { this.query = e.target.value.trim().toLowerCase(); this.pulled = null; this.focus = null; this.draw(); this.jump(0); } });
     this.search.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); this.openSearch(false); } });
     this.search.addEventListener('blur', () => { if (!this.query) this.root.classList.remove('searching'); });
     this.libBtn = el('button', { type: 'button', class: 'hm-ib hm-libbtn', title: 'Library: every collection, album and song as folders (L)', 'aria-label': 'Library', onclick: () => this.library() }, icon('library'), el('span', {}, 'Library'));
@@ -158,6 +166,14 @@ export default class Home extends Feature {
     const songs = this.songOrder().filter((r) => !q || r.title.toLowerCase().includes(q) || this.m.items(r.id).some((i) => (i.text || '').toLowerCase().includes(q)));
     const out = [];
     if (q) { for (const r of songs) out.push({ type: 'song', room: r }); return out; } // a search shows songs only
+    // The album screen: an opened album stands alone, its plate first, then only its songs.
+    const focused = this.focus ? allAlbums(units(songs)).find((a) => a.id === this.focus) : null;
+    if (this.focus && !focused) this.focus = null; // the album is gone
+    if (focused) {
+      out.push({ type: 'album', album: focused, folded: false, focus: true });
+      focused.songs.forEach((r, k) => out.push({ type: 'song', room: r, album: focused, n: k + 1, last: k === focused.songs.length - 1 }));
+      return out;
+    }
     out.push({ type: 'unsorted', room: this.m.unsorted() });
     // Albums: a solid plate where the album's first song would stand, then its songs (unless the
     // album is folded into its plate).
@@ -165,7 +181,7 @@ export default class Home extends Feature {
     const album = (u, collection = null) => {
       const shut = folded.has(u.id);
       out.push({ type: 'album', album: u, folded: shut, collection });
-      if (!shut) u.songs.forEach((r, k) => out.push({ type: 'song', room: r, album: u, last: k === u.songs.length - 1 }));
+      if (!shut) u.songs.forEach((r, k) => out.push({ type: 'song', room: r, album: u, n: k + 1, last: k === u.songs.length - 1 }));
     };
     for (const u of units(songs)) {
       if (u.kind === 'song') out.push({ type: 'song', room: u.room });
@@ -254,7 +270,18 @@ export default class Home extends Feature {
 
   putInAlbum(room, album) {
     if (!album) return this.m.updateRoom(room.id, { album: undefined });
-    this.m.updateRoom(room.id, { album: { id: album.id, title: album.title, ...(album.cover ? { cover: album.cover } : {}), ...(album.collection ? { collection: { ...album.collection } } : {}) } });
+    if (room.album?.id === album.id) return;
+    const n = nextPlace(this.m.rooms(), album.id); // it joins at the end
+    this.m.updateRoom(room.id, { album: { id: album.id, title: album.title, ...(album.cover ? { cover: album.cover } : {}), ...(album.collection ? { collection: { ...album.collection } } : {}), n } });
+  }
+
+  // Writes each album song's place (room.album.n) from the order given, so the order is carried
+  // to whoever the album is shared with.
+  renumber(rooms) {
+    for (const [id, n] of numbering(rooms)) {
+      const r = this.m.room(id);
+      if (r?.album) this.m.updateRoom(id, { album: { ...r.album, n } });
+    }
   }
 
   newAlbum(room) {
@@ -328,6 +355,7 @@ export default class Home extends Feature {
         : moveUnit(list, (u) => u.kind === 'song' && u.room.id === p.room.id, dir);
     if (!ids) return false;
     this.storage.set('order', ids);
+    this.renumber(ids.map((id) => this.m.room(id)).filter(Boolean));
     this.draw();
     this.infoKey = null;
     this.drawInfo();
@@ -363,6 +391,9 @@ export default class Home extends Feature {
     const old = new Map((this.slats || []).map((s) => [s.key, s]));
     this.panes = this.list();
     this.parts = this.panes.map((p, i) => this.pane(p, i));
+    this.u = this.spacing(this.panes);
+    this.root.classList.toggle('focused', !!this.focus);
+    this.drawBanner();
     // Each slat keeps its motion across redraws, so a change never makes the row jump.
     this.slats = this.panes.map((p, i) => {
       const k = this.key_(p); const o = old.get(k);
@@ -388,6 +419,58 @@ export default class Home extends Feature {
     if (first) this.intro(); else this.kick();
     this.drawInfo();
     this.ticks(); // a redrawn pane shows at once whether its draft is playing
+  }
+
+  // Where each pane stands along the row, in steps: an open album keeps its songs together, apart
+  // from the songs around it.
+  spacing(panes) {
+    const u = [];
+    let at = 0;
+    for (const [i, p] of panes.entries()) {
+      const prev = panes[i - 1];
+      let step = i ? 1 : 0;
+      if (i && !this.focus) {
+        if (p.type === 'album' && !p.folded) step += 1.1; // a gap before the bay
+        if (p.album && prev && (prev.album === p.album || prev.album?.id === p.album.id || (prev.type === 'album' && prev.album.id === p.album.id))) step = 0.85; // closer inside
+        if (prev?.last && !p.album) step += 1.1; // and after it
+      }
+      at += step;
+      u.push(at);
+    }
+    return u;
+  }
+
+  // Interpolated row coordinate at a fractional position.
+  uAt(pos) {
+    const u = this.u || [];
+    if (!u.length) return pos;
+    const k = Math.max(0, Math.min(u.length - 1, Math.floor(pos)));
+    const f = pos - k;
+    if (k >= u.length - 1) return u[u.length - 1] + (pos - (u.length - 1));
+    if (pos < 0) return u[0] + pos;
+    return u[k] + (u[k + 1] - u[k]) * f;
+  }
+
+  // The album page's own line: back to every song, and the album's name.
+  drawBanner() {
+    if (!this.banner) {
+      this.banner = el('div', { class: 'hm-banner' });
+      this.root.append(this.banner);
+    }
+    const a = this.focus ? this.panes.find((p) => p.type === 'album')?.album : null;
+    this.banner.hidden = !a;
+    if (!a) return;
+    this.banner.replaceChildren(
+      el('button', { type: 'button', class: 'hm-back', onclick: () => this.setFocus(null) }, '‹ All songs'),
+      el('b', {}, a.title), el('span', {}, `Album · ${a.songs.length} songs`));
+  }
+
+  setFocus(id) {
+    if (id && this.query) { this.search.value = ''; this.query = ''; }
+    this.focus = id;
+    this.pulled = null;
+    this.draw();
+    this.jump(id ? 1 : this.panes.findIndex((p) => p.type === 'album'));
   }
 
   key_(p) { return p ? (p.type === 'album' ? `album:${p.album.id}` : p.type === 'collection' ? `collection:${p.collection.id}` : p.room?.id || p.type) : null; }
@@ -457,6 +540,7 @@ export default class Home extends Feature {
     const node = el('div', { class: `hm-pane t-${p.type}${room.color ? ' tinted' : ''}${p.album ? ' in-album' : ''}${p.last ? ' album-end' : ''}`, 'data-i': i, 'data-room': room.id, style: room.color ? `--tint:${room.color}` : null },
       el('div', { class: 'hm-glass' }, el('div', { class: 'hm-fog', 'aria-hidden': 'true' }),
         el('h2', { class: 'hm-name' }, unsorted ? 'Unsorted' : room.title),
+        p.n ? el('span', { class: 'hm-tn', 'aria-hidden': 'true' }, String(p.n).padStart(2, '0')) : null,
         face), pin);
     node.play = play;
     return node;
@@ -474,7 +558,8 @@ export default class Home extends Feature {
       el('div', { class: 'hm-acount' }, `${n} song${n === 1 ? '' : 's'}`),
       el('ol', { class: 'hm-alist' }, a.songs.slice(0, 8).map((r) => el('li', {}, r.title))),
       el('div', { class: 'hm-quick' },
-        act(p.folded ? 'Open the album' : 'Fold into one plate', () => this.fold(a.id)),
+        p.focus ? act('Back to every song', () => this.setFocus(null)) : act('Album page', () => this.setFocus(a.id)),
+        p.focus ? null : act(p.folded ? 'Unfold in the row' : 'Fold into one plate', () => this.fold(a.id)),
         act('Share the album', () => this.shareAlbum(a)),
         act('Save as a file', () => this.saveFile(a.songs, a.title, 'album')),
         act(a.cover ? 'Change cover' : 'Choose a cover', () => this.chooseCover(a))));
@@ -516,6 +601,7 @@ export default class Home extends Feature {
   // Goes to a pane by its key, opening the album and collection it is in first.
   reveal(key, { pull = false } = {}) {
     if (this.query) { this.search.value = ''; this.query = ''; this.root.classList.remove('searching'); }
+    this.focus = null;
     const list = units(this.songOrder());
     const folded = new Set(this.storage.get('folded', []));
     const open = (id) => folded.delete(id);
@@ -565,7 +651,7 @@ export default class Home extends Feature {
       parts = [el('b', {}, room.title), el('span', {}, [p.album ? `In ${p.album.title}` : method?.name, `worked on ${time.ago ? time.ago(room.updated) : new Date(room.updated).toLocaleDateString()}`, room.shared ? 'shared' : null].filter(Boolean).join(' · '))];
     }
     const tap = window.matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
-    const again = p?.type === 'album' || p?.type === 'collection' ? (p.folded ? `${tap} again to open the ${p.type}` : `${tap} again to fold it`) : `${tap} again to open`;
+    const again = p?.type === 'album' ? (p.focus ? `${tap} again for every song` : `${tap} again for the album page`) : p?.type === 'collection' ? (p.folded ? `${tap} again to open the collection` : `${tap} again to fold it`) : `${tap} again to open`;
     const movable = p && (p.type === 'song' || p.type === 'album' || p.type === 'collection') && !this.query;
     const hint = this.pulled === i ? again : `${tap} to pull out${movable ? ' · hold to move' : ''}`;
     const line = el('div', { class: 'hm-info-line' }, parts, p && p.type !== 'new' ? el('small', {}, hint) : null);
@@ -621,7 +707,7 @@ export default class Home extends Feature {
     const n = this.slats.length;
     const dof = this.storage.get('dof', true) !== false;
     for (const [i, s] of this.slats.entries()) {
-      const d = i - this.pos;
+      const d = (this.u ? this.u[i] : i) - this.uAt(this.pos);
       const path = pullPath(s.pull);
       const a = slatAngle({ pulled: path.turn });
       const place = arc(d * gap + parting(i, at, P, PW), R);
@@ -868,6 +954,7 @@ export default class Home extends Feature {
     if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const r = this.parts[f]?.getBoundingClientRect(); paneMenu(this, f, r ? { x: r.left + r.width / 2, y: r.top + r.height / 3 } : null); return; }
     if (e.key === 'l' || e.key === 'L') { if (e.metaKey || e.ctrlKey || e.altKey) return; e.preventDefault(); this.library(); return; }
     if (e.key === 'Escape' && this.pulled != null) this.pull(null);
+    else if (e.key === 'Escape' && this.focus) this.setFocus(null);
     else if (e.key === 'Enter') { if (this.panes[f]?.type === 'new') this.create(); else if (this.pulled === f) this.openPane(f); else this.pull(f); }
     else if (e.key === 'ArrowRight') step(1);
     else if (e.key === 'ArrowLeft') step(-1);
@@ -887,7 +974,8 @@ export default class Home extends Feature {
     const p = this.panes[i];
     if (!p) return;
     if (p.type === 'new') return this.create();
-    if (p.type === 'album') { this.pull(null, false); return this.fold(p.album.id); }
+    // An album opens into its page, as a song opens into its room; on the page, it leads back.
+    if (p.type === 'album') { this.pull(null, false); return this.setFocus(p.focus ? null : p.album.id); }
     if (p.type === 'collection') { this.pull(null, false); return this.fold(p.collection.id); }
     const room = this.use('room');
     if (!room) return this.toast('The room view is switched off.');
