@@ -12,6 +12,8 @@
 .rp-room.no-panel .rp-panel { opacity: 0; pointer-events: none; width: 0; overflow: hidden; }
 :where(.rp-room) button { font: inherit; color: inherit; } /* low weight, so a button's own size wins */
 .rp-room svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+/* A press always lands on the button itself, never on its icon, which may be swapped while it is held. */
+.rp-room button svg { pointer-events: none; }
 
 /* ---- Left strip ---- */
 .rp-left {
@@ -173,8 +175,12 @@
 .rp-wave { position: absolute; left: 0; top: 0; color: color-mix(in srgb, var(--kc) 75%, transparent); pointer-events: none; }
 .rp-sbar { position: absolute; left: 0; right: 0; top: 0; height: 20px; display: flex; align-items: center; gap: 5px; padding: 0 5px 0 2px; font-size: 11px; pointer-events: none; }
 .rp-sbar > * { pointer-events: auto; }
-.rp-splay { width: 18px; height: 18px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--kc); color: #071216; cursor: pointer; flex: none; }
+.rp-splay { width: 18px; height: 18px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--kc); color: #071216; cursor: pointer; flex: none;
+  /* Zoomed out, the play button keeps at least 14 screen pixels so it can still be pressed. */
+  transform: scale(max(1, calc(.78 / var(--z, 1)))); transform-origin: left center; position: relative; z-index: 1; }
 .rp-splay svg { width: 11px; height: 11px; }
+/* A wider, invisible target around the play button, for trackpads. */
+.rp-splay::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; }
 .rp-sname { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; pointer-events: none; text-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
 .rp-takes { display: flex; align-items: center; gap: 3px; height: 16px; padding: 0 6px; border-radius: 8px; border: 0; cursor: pointer; font-size: 10px; font-weight: 700;
   background: color-mix(in srgb, var(--kc) 30%, rgba(0, 0, 0, .35)); color: var(--text); }

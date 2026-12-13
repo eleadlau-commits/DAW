@@ -9,6 +9,9 @@ export const CHANGES = [
     'The Library is now a sheet: on a phone it rises from the bottom and is pulled down to close. Hold a song and drag it onto an album with your finger (dragging there didn\'t work on phones before), or an album onto a collection. Select ticks several songs or whole albums to put them in an album, share, save or delete together. Press L to open it.',
     'A calmer top bar: the menu, search and the Library. On a phone the wordmark sits in the middle and search opens from a button. Account is in the menu.',
     'Alt+\u2190 / \u2192 moves the song in front at any time; the context-menu key (or Shift+F10) opens its menu.'] },
+  { v: '0.17.1', date: '2026-12-13', notes: [
+    'Fixed: the play button on a recording in a song room often ignored presses, above all while something else was playing (its icon was redrawn on every frame, so a press lost its target). It now answers on the first press.',
+    'The recording play button stays at least 14 pixels on screen when the canvas is zoomed far out, and takes presses a little around it too, so it is easy to hit with a trackpad.'] },
   { v: '0.17.0', date: '2026-12-09', notes: [
     'Collections: a much thicker, darker block holding albums, its depth striped with the albums\' edges. It opens into its albums and folds back into one block like an album does. In Edit, put an album in a collection or start a new one; rename, move or unmake a collection.',
     'Library (beside Edit): the plain folder tree of collections, albums and songs, in the glass and plate look. Click anything to go straight to it (its album and collection open on the way); drag a song onto an album or an album onto a collection to move it.',
