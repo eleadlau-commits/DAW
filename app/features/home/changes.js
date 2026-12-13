@@ -3,6 +3,11 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
+  { v: '0.21.0', date: '2026-12-13', notes: [
+    'Albums hold together on Home: an open album is a bay. Its songs are smoked glass held top and foot by the album\'s dark frame, numbered in the album\'s order, closer together, with a gap before and after, so they no longer look like loose songs.',
+    'The album page: click (or tap) a pulled-out album plate again, or press Album page on it, to see that album alone: its plate and its songs. The dark line at the top, Esc, or the plate again goes back to every song.',
+    'Sharing keeps an album whole: each song now carries its place in the album, so the album arrives in the same order for the person you share it with, and in .ripple files. Albums made before are numbered once, in today\'s order.',
+    'Fixed: opening a .ripple file and choosing Keep both did nothing. Copies of an album\'s songs now become an album of their own, "(copy)", with its cover, beside the original.'] },
   { v: '0.20.0', date: '2026-12-13', notes: [
     'Press and hold to organise Home. Hold a song, album or collection and it lifts off the row: slide it left or right to move it, or drop it on the tray below to put it in an album (or a collection), start a new one, take it out, or delete it. There is no Edit mode any more.',
     'Hold and let go (or right-click) for a pane\'s own menu: open, rename, album or collection, colour, share, save as a file, delete or unmake.',

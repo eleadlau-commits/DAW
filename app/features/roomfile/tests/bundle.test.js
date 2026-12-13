@@ -60,3 +60,18 @@ test('base64 round trip and file names', () => {
   assert.deepEqual(Array.from(fromBase64(toBase64(bytes))), [0, 1, 2, 250, 255]);
   assert.equal(fileName('Night bus / home!'), 'Night-bus-home.ripple');
 });
+
+test('copies of an album\'s songs stay one album of their own, with one cover', () => {
+  let n = 0;
+  const make = (id) => ({ room: { id, title: id, tags: [], markers: [], layers: [], finished: null, album: { id: 'al1', title: 'Night', cover: 'mc', n: 1, collection: { id: 'co1', title: 'Years' } } }, items: [], links: [], comments: [], files: { mc: {} } });
+  const map = new Map();
+  const a = renew(make('r1'), (p) => `${p}-${n++}`, map);
+  const b = renew(make('r2'), (p) => `${p}-${n++}`, map);
+  assert.ok(a.room.album.id !== 'al1');
+  assert.equal(a.room.album.id, b.room.album.id);
+  assert.equal(a.room.album.cover, b.room.album.cover);
+  assert.ok(a.room.album.cover !== 'mc');
+  assert.equal(a.room.album.collection.id, b.room.album.collection.id);
+  assert.equal(a.room.album.title, 'Night (copy)');
+  assert.equal(a.room.album.n, 1);
+});
