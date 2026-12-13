@@ -3,6 +3,9 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
+  { v: '0.22.0', date: '2026-12-13', notes: [
+    'Recording clips have a new look: a light tint in the song\'s colour fading along the clip from its coloured start edge, and a round play ring sitting on that edge, half outside it, so it is easy to hit with a trackpad and never covers the sound. The name, takes and length sit below the clip. Drawn as a line still works as before.',
+    'Fixed: the play button at the top of a song room did nothing until the song had a draft, though it looked ready. Now it plays the song\'s recordings on the time scale when there is no draft yet, and the draft once there is one; press it again to pause.'] },
   { v: '0.21.0', date: '2026-12-13', notes: [
     'Albums hold together on Home: an open album is a bay. Its songs are smoked glass held top and foot by the album\'s dark frame, numbered in the album\'s order, closer together, with a gap before and after, so they no longer look like loose songs.',
     'The album page: click (or tap) a pulled-out album plate again, or press Album page on it, to see that album alone: its plate and its songs. The dark line at the top, Esc, or the plate again goes back to every song.',
