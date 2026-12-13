@@ -4,6 +4,9 @@ Every version of Ripple, newest first. The app shows the same list from the vers
 (app/features/home/changes.js). Each merged change raises `version` in app/app.json and adds an entry
 to both. Release tags are `v<version>`; CI's `build-N` tags count builds.
 
+## 0.20.1 (2026-12-13)
+- Fixed: the play button at the top of a song room did nothing until the song had a draft, though it looked ready. Now it plays the song's recordings on the time scale when there is no draft yet, and the draft once there is one; press it again to pause.
+
 ## 0.20.0 (2026-12-13)
 - Press and hold to organise Home. Hold a song, album or collection and it lifts off the row: slide it left or right to move it, or drop it on the tray below to put it in an album (or a collection), start a new one, take it out, or delete it. There is no Edit mode any more.
 - Hold and let go (or right-click) for a pane's own menu: open, rename, album or collection, colour, share, save as a file, delete or unmake.
