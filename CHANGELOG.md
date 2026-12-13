@@ -4,7 +4,8 @@ Every version of Ripple, newest first. The app shows the same list from the vers
 (app/features/home/changes.js). Each merged change raises `version` in app/app.json and adds an entry
 to both. Release tags are `v<version>`; CI's `build-N` tags count builds.
 
-## 0.20.1 (2026-12-13)
+## 0.21.0 (2026-12-13)
+- Recording clips have a new look: a light tint in the song's colour fading along the clip from its coloured start edge, and a round play ring sitting on that edge, half outside it, so it is easy to hit with a trackpad and never covers the sound. The name, takes and length sit below the clip. Drawn as a line still works as before.
 - Fixed: the play button at the top of a song room did nothing until the song had a draft, though it looked ready. Now it plays the song's recordings on the time scale when there is no draft yet, and the draft once there is one; press it again to pause.
 
 ## 0.20.0 (2026-12-13)

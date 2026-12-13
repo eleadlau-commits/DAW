@@ -3,7 +3,8 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
-  { v: '0.20.1', date: '2026-12-13', notes: [
+  { v: '0.21.0', date: '2026-12-13', notes: [
+    'Recording clips have a new look: a light tint in the song\'s colour fading along the clip from its coloured start edge, and a round play ring sitting on that edge, half outside it, so it is easy to hit with a trackpad and never covers the sound. The name, takes and length sit below the clip. Drawn as a line still works as before.',
     'Fixed: the play button at the top of a song room did nothing until the song had a draft, though it looked ready. Now it plays the song\'s recordings on the time scale when there is no draft yet, and the draft once there is one; press it again to pause.'] },
   { v: '0.20.0', date: '2026-12-13', notes: [
     'Press and hold to organise Home. Hold a song, album or collection and it lifts off the row: slide it left or right to move it, or drop it on the tray below to put it in an album (or a collection), start a new one, take it out, or delete it. There is no Edit mode any more.',
