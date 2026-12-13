@@ -3,6 +3,12 @@
 // raises "version" in app/app.json (see CLAUDE.md).
 
 export const CHANGES = [
+  { v: '0.20.0', date: '2026-12-13', notes: [
+    'Press and hold to organise Home. Hold a song, album or collection and it lifts off the row: slide it left or right to move it, or drop it on the tray below to put it in an album (or a collection), start a new one, take it out, or delete it. There is no Edit mode any more.',
+    'Hold and let go (or right-click) for a pane\'s own menu: open, rename, album or collection, colour, share, save as a file, delete or unmake.',
+    'The Library is now a sheet: on a phone it rises from the bottom and is pulled down to close. Hold a song and drag it onto an album with your finger (dragging there didn\'t work on phones before), or an album onto a collection. Select ticks several songs or whole albums to put them in an album, share, save or delete together. Press L to open it.',
+    'A calmer top bar: the menu, search and the Library. On a phone the wordmark sits in the middle and search opens from a button. Account is in the menu.',
+    'Alt+\u2190 / \u2192 moves the song in front at any time; the context-menu key (or Shift+F10) opens its menu.'] },
   { v: '0.18.0', date: '2026-12-13', notes: [
     'Home: song names are much easier to read. They are larger and heavier, set tighter so the letters join into words, ink-dark on every pane (coloured songs and Unsorted too), and each stands on a soft frosted band along its pane\'s edge so nothing on the panes behind shows through the letters.',
     'Home: depth. The panes further back turn milky and nearly solid, so you no longer see every pane stacked behind them, and what is written on them softens; the song in front stays clear and every name stays sharp. Switch it off in Settings, Look (Depth of field).',
