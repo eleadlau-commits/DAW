@@ -4,6 +4,10 @@ Every version of Ripple, newest first. The app shows the same list from the vers
 (app/features/home/changes.js). Each merged change raises `version` in app/app.json and adds an entry
 to both. Release tags are `v<version>`; CI's `build-N` tags count builds.
 
+## 0.17.1 (2026-12-13)
+- Fixed: the play button on a recording in a song room often ignored presses, above all while something else was playing (its icon was redrawn on every frame, so a press lost its target). It now answers on the first press.
+- The recording play button stays at least 14 pixels on screen when the canvas is zoomed far out, and takes presses a little around it too, so it is easy to hit with a trackpad.
+
 ## 0.17.0 (2026-12-09)
 - Collections: a much thicker, darker block holding albums, its depth striped with the albums' edges. It opens into its albums and folds back into one block like an album does. In Edit, put an album in a collection or start a new one; rename, move or unmake a collection.
 - Library (beside Edit): the plain folder tree of collections, albums and songs, in the glass and plate look. Click anything to go straight to it (its album and collection open on the way); drag a song onto an album or an album onto a collection to move it.
