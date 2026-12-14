@@ -80,3 +80,13 @@ test('angles snap to 15° unless free, and fold into one turn', () => {
   assert.equal(G.snapAngle(-176), -180);
   assert.ok(G.tickStep(20) >= 2);
 });
+
+test('a thread leaves a box from the edge facing what it hangs on', () => {
+  const pos = { x: 0, y: 100, angle: 0 };
+  const under = G.pinEnd(pos, 200, 300, { x: 50, y: 40 });
+  assert.ok(under.top && near(under.x, 100) && near(under.y, 100));
+  const over = G.pinEnd(pos, 200, 300, { x: 50, y: 520 });
+  assert.ok(!over.top && near(over.y, 400));
+  const turned = G.pinEnd({ ...pos, angle: 180 }, 200, 300, { x: 0, y: 160 });
+  assert.ok(turned.top && near(turned.x, -100) && near(turned.y, 100));
+});

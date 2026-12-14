@@ -4,6 +4,10 @@ Every version of Ripple, newest first. The app shows the same list from the vers
 (app/features/home/changes.js). Each merged change raises `version` in app/app.json and adds an entry
 to both. Release tags are `v<version>`; CI's `build-N` tags count builds.
 
+## 0.23.1 (2026-12-14)
+- The dotted lines from lyrics and words to the moment they hang on are hidden while you work. Press Transform (its tab, or its icon on the folded panel rail) to see them; they hide again when you switch to another panel. Dragging a box's pin still shows its line.
+- Fixed: a line could run right through a tall box hung below a recording. It now leaves from the box's edge that faces the moment.
+
 ## 0.23.0 (2026-12-13)
 - Fixed: no sound on iPhones and iPads. With the ring/silent switch on silent, the phone muted everything Ripple played; Ripple now tells the phone it plays music, so you hear it like a music app (Safari 16.4 or later). Sound also wakes on your first touch, and comes back after a call, Siri or the lock screen.
 - If a phone can't play a recording's format, Ripple now says so, instead of saying there is nothing to play.
