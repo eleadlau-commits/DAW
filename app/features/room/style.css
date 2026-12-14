@@ -117,6 +117,8 @@
 .rp-thread.sel { opacity: 1; stroke-dasharray: none; stroke-width: calc(2px / var(--z, 1)); }
 .rp-thread.live { stroke: var(--muted); stroke-dasharray: calc(6px / var(--z, 1)) calc(4px / var(--z, 1)); opacity: 1; }
 .rp-thread.live.ok { stroke: var(--accent); stroke-dasharray: none; stroke-width: calc(2.2px / var(--z, 1)); }
+/* Threads and knots show only while Transform is open; the live line while dragging a pin always. */
+.rp-room:not(.threads) .rp-thread:not(.live), .rp-room:not(.threads) .rp-knot { display: none; }
 .rp-knot { fill: var(--bg); stroke: var(--k-lyrics); stroke-width: calc(2px / var(--z, 1)); }
 .rp-knot.to-rec { stroke: var(--k-memo); }
 

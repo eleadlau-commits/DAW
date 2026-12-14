@@ -71,6 +71,7 @@ export default class Room extends Feature {
     if (!room) return;
     if (this.cur) this.teardown();
     this.cur = { id: roomId, sel: room.kind === 'unsorted' ? null : { type: 'ruler' }, tool: 'select', parts: new Map(), draft: new Map() };
+    this.threadsPressed = false; this.showThreads();
     // On a phone the panel is a sheet over the canvas: it starts closed.
     this.phone = matchMedia('(max-width: 680px)').matches;
     if (this.phone) this.panelOpen = false;
@@ -185,6 +186,8 @@ export default class Room extends Feature {
         review: { label: 'Review', layout: { right: { groups: [['comments', 'clayers'], ['history', 'versions']] }, bottom: { groups: [['timeline']] } } },
       },
       render: (id, body) => this.renderDockPanel(id, body),
+      onBuild: () => this.showThreads(),
+      onShow: (id, on) => { if (id === 'transform' && on) this.threadsPressed = true; },
       state: this.storage.get('workbench', {}),
       save: (st) => this.storage.set('workbench', st),
     });
@@ -194,6 +197,9 @@ export default class Room extends Feature {
     this.stage.append(this.fab);
     this.node = el('div', { class: `rp-room${this.panelOpen ? '' : ' no-panel'}` }, this.top, this.left, el('div', { class: 'rp-main' }, this.stage, this.wb.bottom), this.panel, this.wb.floats);
     this.wb.host = this.node;
+    // Pressing Transform (its tab, its icon on the folded rail) is what brings the threads out.
+    this.node.addEventListener('pointerdown', (e) => { if (e.target.closest?.('[data-panel="transform"]') && !e.target.closest('.wb-tx')) this.threadsPressed = true; }, true);
+    this.showThreads();
     this.node.addEventListener('pointerdown', (e) => { if (e.target.closest?.('.wb-right, .wb-bottom, .wb-floats, .wb-fly')) this.pressing = true; }, true);
     const released = () => {
       if (!this.pressing) return;
@@ -330,9 +336,9 @@ export default class Room extends Feature {
       const h = part.el.offsetHeight || 60;
       const w = part.el.offsetWidth || 200;
       const pos = part.pos;
-      // The pin sits at the box's bottom middle (or top middle when the box hangs below).
-      const below = item.anchor.dy > 0;
-      const pin = G.onLine({ x: pos.x, y: pos.y }, pos.angle, w / 2, below ? 0 : h);
+      // The pin sits on the edge facing the moment (top middle when the box hangs below it).
+      const pin = G.pinEnd(pos, w, h, at.point);
+      const below = pin.top;
       const sel = c.sel?.type === 'item' && c.sel.id === item.id;
       const line = document.createElementNS(NS, 'path');
       const mid = { x: (pin.x + at.point.x) / 2, y: (pin.y + at.point.y) / 2 };
@@ -643,6 +649,20 @@ export default class Room extends Feature {
     this.panelOpen = open;
     if (!this.phone) this.storage.set('panel', this.panelOpen);
     this.node.classList.toggle('no-panel', !this.panelOpen);
+    this.showThreads();
+  }
+
+  // Anchor threads (the line from a hung box to its moment) show only once Transform is pressed
+  // and while it stays open (E, 2026-12-14): the rest of the time they cut across the canvas.
+  // Transform being the front tab when a room opens doesn't count as a press. Dragging a pin
+  // still draws its live line.
+  showThreads() {
+    if (!this.node || !this.wb) return;
+    const G = this.wb.where('transform');
+    const inRail = this.phone || (G && this.wb.layout.right.groups.includes(G));
+    const open = this.wb.isOpen('transform') && (this.panelOpen || !inRail);
+    if (!open) this.threadsPressed = false;
+    this.node.classList.toggle('threads', open && !!this.threadsPressed);
   }
 
   fit() {

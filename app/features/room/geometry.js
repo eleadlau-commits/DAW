@@ -58,6 +58,13 @@ export function anchorPlace(ruler, item, recById) {
   return { point: stripPoint(f, Math.min(a.t, Math.max(MIN_STRIP_SECONDS, rec.seconds || 0)), 0), angle: a.level ? 0 : f.angle };
 }
 
+// Where a hung box's thread leaves it: the middle of whichever edge (top or bottom) faces the
+// point it hangs on, so the thread never runs through the box. → { x, y, top }
+export function pinEnd(pos, w, h, point) {
+  const top = project(pos, pos.angle || 0, point).across < h / 2;
+  return { ...onLine(pos, pos.angle || 0, w / 2, top ? 0 : h), top };
+}
+
 // A box's top-left on the canvas: hung (anchor point + its offset turned with the frame) or free.
 export function boxPlace(ruler, item, recById) {
   const at = anchorPlace(ruler, item, recById);

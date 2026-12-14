@@ -11,7 +11,8 @@
 //   .right .bottom .floats   the three places, to put in the page
 //   .draw(only)              redraws the visible panels (keeping focus, caret and scroll)
 //   .windowMenu(close)       the Window menu
-//   .show(id) .isShown(id)
+//   .show(id) .isShown(id) .isOpen(id)
+// onShow(id, on) is called when something asks for a panel; onBuild() after every rebuild (a tab, a fold, a workspace changed what is open).
 // layout: { right: { w, groups: [G], iconic }, bottom: { h, groups: [G] }, float: [G & { x, y, w, h }] }
 // G: { id, panels: [panelId], active }
 
@@ -24,7 +25,9 @@ let gid = 0;
 const newGroup = (panels, extra = {}) => ({ id: `g${Date.now().toString(36)}${(gid++).toString(36)}`, panels, active: panels[0], ...extra });
 
 export class Workbench {
-  constructor({ panels, presets, render, state = {}, save = () => {}, host, phone = false }) {
+  constructor({ panels, presets, render, state = {}, save = () => {}, host, phone = false, onBuild = () => {}, onShow = () => {} }) {
+    this.onBuild = onBuild;
+    this.onShow = onShow;
     this.panels = new Map(panels.map((p) => [p.id, p]));
     this.presets = presets;
     this.render = render;
@@ -110,6 +113,7 @@ export class Workbench {
     this.resizer(hgrip, (dx, dy) => { L.bottom.h = Math.max(110, Math.min(Math.round(innerHeight * 0.6), L.bottom.h - dy)); this.bottom.style.setProperty('--wb-h', `${L.bottom.h}px`); });
     this.bottom.replaceChildren(hgrip, ...bottom.map((G) => this.group(G, 'bottom')));
     this.floats.replaceChildren(...floats.map((G) => this.group(G, 'float')));
+    this.onBuild();
   }
 
   // Folds the right-hand panels to a rail of icons, or opens them again.
@@ -335,6 +339,7 @@ export class Workbench {
   }
 
   show(id, on = true) {
+    this.onShow(id, on);
     const L = this.layout;
     const G = this.where(id);
     if (!on) { if (G) this.removePanel(G, id); this.changed(); return; }
